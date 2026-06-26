@@ -1,0 +1,147 @@
+@import 'tailwindcss';
+
+/* ===========================================================================
+   טל פילאטיס — Design tokens (section 7 of the build plan)
+   Tailwind v4 @theme: every token below becomes a utility, e.g.
+   --color-accent → bg-accent / text-accent / border-accent
+   =========================================================================== */
+@theme {
+  --color-bg: #faf6f1; /* רקע ראשי, ניטרלי חם */
+  --color-surface: #f2e9dc; /* כרטיסים / משטחים */
+  --color-ink: #2c2014; /* טקסט כהה */
+  --color-accent: #3e7c78; /* טיל — כפתורי פעולה ראשיים */
+  --color-accent-ink: #ffffff; /* טקסט על אקסנט */
+  --color-accent-soft: #e3efee; /* רקע אקסנט עדין */
+  --color-muted: #8a8178; /* טקסט משני */
+  --color-line: #e6dccf; /* קווי הפרדה / גבולות */
+  --color-danger: #b4452f; /* שגיאה / דחייה */
+  --color-success: #3e7c78; /* הצלחה (משתמש בטיל) */
+
+  --font-sans: 'Heebo', system-ui, sans-serif;
+
+  --radius-card: 1.25rem;
+
+  --shadow-soft: 0 2px 8px rgba(44, 32, 20, 0.06), 0 8px 24px rgba(44, 32, 20, 0.05);
+  --shadow-pop: 0 8px 32px rgba(44, 32, 20, 0.12);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ===========================================================================
+   Base
+   =========================================================================== */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100svh;
+    background-color: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    /* iOS safe areas (notch / home indicator) */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  /* Larger tap targets on interactive elements */
+  button,
+  [role='button'],
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* ===========================================================================
+   Motion & utilities
+   =========================================================================== */
+@layer utilities {
+  .animate-fade-in {
+    animation: fade-in 0.25s var(--ease-out-soft) both;
+  }
+  .animate-slide-up {
+    animation: slide-up 0.3s var(--ease-out-soft) both;
+  }
+  /* For RTL wizard step transitions */
+  .animate-slide-in {
+    animation: slide-in 0.3s var(--ease-out-soft) both;
+  }
+
+  /* Skeleton shimmer */
+  .skeleton {
+    background: linear-gradient(
+      100deg,
+      var(--color-surface) 30%,
+      #f8f1e7 50%,
+      var(--color-surface) 70%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

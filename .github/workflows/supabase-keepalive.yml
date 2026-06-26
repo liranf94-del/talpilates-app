@@ -1,0 +1,26 @@
+name: Supabase keepalive
+
+# מונע השהיית פרויקט Supabase חינמי (נכנס להשהיה אחרי 7 ימי חוסר פעילות).
+# שולח בקשה קלה כל 3 ימים. דורש secrets ב-GitHub:
+#   SUPABASE_URL, SUPABASE_ANON_KEY
+on:
+  schedule:
+    - cron: '0 6 */3 * *' # כל 3 ימים ב-06:00 UTC
+  workflow_dispatch: {} # אפשר להריץ ידנית
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase REST
+        run: |
+          if [ -z "${{ secrets.SUPABASE_URL }}" ]; then
+            echo "::error::חסר secret SUPABASE_URL"; exit 1
+          fi
+          code=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "apikey: ${{ secrets.SUPABASE_ANON_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_ANON_KEY }}" \
+            "${{ secrets.SUPABASE_URL }}/rest/v1/services?select=id&limit=1")
+          echo "HTTP $code"
+          # 200 = תקין, 401/permission עדיין מחשיב כפעילות מול הפרויקט
+          if [ "$code" -ge 500 ]; then echo "::error::Supabase לא הגיב כראוי"; exit 1; fi
