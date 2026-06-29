@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button, Input, useToast } from '@/components/ui'
+import { Logo } from '@/components/Brand'
 import { useAuth } from '@/hooks/useAuth'
 import { isSupabaseConfigured } from '@/lib/supabase'
 
@@ -17,7 +18,7 @@ export function LoginScreen() {
     const { error } = await signInWithEmail(email.trim())
     setSending(false)
     if (error) {
-      toast.error('שליחת הקישור נכשלה. נסי שוב.')
+      toast.error('שליחת הקישור נכשלה. יש לנסות שוב.')
     } else {
       setSent(true)
     }
@@ -26,9 +27,7 @@ export function LoginScreen() {
   return (
     <div className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center px-6 py-10">
       <div className="mb-8 text-center animate-fade-in">
-        <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-3xl bg-accent text-2xl font-extrabold text-accent-ink shadow-soft">
-          טל
-        </div>
+        <Logo size={80} className="mx-auto mb-4" />
         <h1 className="text-2xl font-extrabold text-ink">טל פילאטיס</h1>
         <p className="mt-1 text-sm text-muted">
           הזמנת שיעור פרטי — מהר, מהנייד.
@@ -37,18 +36,19 @@ export function LoginScreen() {
 
       {!isSupabaseConfigured && (
         <div className="mb-4 rounded-2xl bg-surface px-4 py-3 text-xs text-muted">
-          סביבת פיתוח: חסרים מפתחות Supabase. מלאי <code>.env.local</code> כדי
-          להתחבר.
+          סביבת פיתוח: חסרים מפתחות Supabase. יש למלא את <code>.env.local</code>{' '}
+          כדי להתחבר.
         </div>
       )}
 
       {sent ? (
         <div className="rounded-[var(--radius-card)] bg-surface p-6 text-center shadow-soft animate-slide-up">
           <div className="mb-2 text-3xl">📩</div>
-          <h2 className="text-lg font-bold text-ink">שלחנו לך קישור</h2>
+          <h2 className="text-lg font-bold text-ink">הקישור בדרך</h2>
           <p className="mt-2 text-sm text-muted">
-            פתחי את המייל שנשלח אל <strong className="text-ink">{email}</strong>{' '}
-            ולחצי על הקישור כדי להיכנס.
+            שלחנו קישור כניסה אל{' '}
+            <strong className="text-ink">{email}</strong>. לוחצים עליו כדי
+            להיכנס.
           </p>
           <button
             className="mt-4 text-sm font-medium text-accent"
@@ -102,14 +102,23 @@ export function LoginScreen() {
       )}
 
       <p className="mt-8 text-center text-xs text-muted">
-        בהמשך את מאשרת את{' '}
+        המשך התהליך מהווה הסכמה ל
         <a
-          href="https://talpilates.co.il"
+          href="https://www.talpilates.co.il"
           className="underline"
           target="_blank"
           rel="noreferrer"
         >
-          תנאי השימוש ומדיניות הפרטיות
+          תנאי השימוש
+        </a>{' '}
+        ול
+        <a
+          href="https://www.talpilates.co.il/privacy-policy"
+          className="underline"
+          target="_blank"
+          rel="noreferrer"
+        >
+          מדיניות הפרטיות
         </a>
         .
       </p>

@@ -44,11 +44,188 @@ supabase db push          # מריץ את supabase/migrations/*
 - `0001_init.sql` — סכמה מלאה (סעיף 5 בתוכנית)
 - `0002_rls.sql` — Row Level Security על כל טבלה
 - `0003_seed.sql` — 3 שירותים + הגדרות (⚠️ מחירים placeholder לעדכון מול טל)
+- `0004_harden_profiles_role.sql` — trigger שמונע role-escalation ב-profiles
+- `0005_payment_links.sql` / `0006_payment_links_generic.sql` — `settings.payment_links` לקישורי ביט (null = לא הוגדר; לא לקודד קישורים)
+- `0007_availability_rules.sql` — `availability_rules` (תבנית שבועית) + `availability_blocks` (חסימת תאריכים) + RLS admin-only
+- `0008_protect_business_address.sql` — מעביר את הכתובת/טלפון הפרטיים של טל ל-`settings.business_private` (admin-only RLS) ומהדק את `settings_read` (ראה "מודל פרטיות")
+- `0009_booking_expired_at.sql` — מוסיף `bookings.expired_at` (הסטטוס `expired` כבר מותר ב-0001)
+- `0010_confirm_on_book.sql` — מודל הזמנה מיידית: `services.requires_approval` (שיקומי=true), מחירים (מכשירים 250, שיקומי 250 בכפר יונה), `pricing.home_surcharge=40` (בית=220)
+- `0011_cancellation_tracking.sql` — עמודות ביטול ב-`bookings`: `cancelled_at/cancelled_by/cancellation_type/cancellation_note/cancellation_fee_amount` (מדיניות 24ש')
+- `0012_lesson_lifecycle.sql` — `bookings.completed_at/no_show_at/admin_action_note` (פעולות אדמין מהיומן)
+- `0013_packages.sql` — `plans` (קטלוג) + הרחבת `punch_cards` (plan_id/expires_at/status/…) + `punch_card_usages` (ניצול, UNIQUE booking_id) + RLS + seed מחירון
 
 **הגדרת אדמין (טל):** אחרי שטל נרשמת, להריץ ב-SQL editor:
 ```sql
 update public.profiles set role = 'admin' where email = '<המייל של טל>';
 ```
+
+### ⚠️ מיילים של Supabase Auth — חובה לפני production
+
+כרגע מיילי ההתחברות (Magic Link) נשלחים דרך ברירת המחדל של Supabase: **באנגלית**
+ומכתובת גנרית של Supabase, עם מגבלת קצב נמוכה. **לפני עלייה ל-production:**
+
+1. **תרגום התבניות לעברית + RTL** — Dashboard → Authentication → Email Templates.
+   להתאים את כל התבניות (Magic Link, Confirm signup, Invite, Change email, Reset
+   password) לעברית, בנימה של "טל פילאטיס", עם `dir="rtl"` ב-HTML.
+2. **הגדרת SMTP מותאם** — Dashboard → Project Settings → Authentication → SMTP.
+   לחבר ספק (למשל **Resend**, שכבר בתוכנית) כדי שהמיילים יישלחו מ-
+   `טל פילאטיס <noreply@talpilates.co.il>` ולא מכתובת ברירת המחדל של Supabase.
+   ה-SMTP המובנה מוגבל בקצב ולא מתאים לשימוש מסחרי.
+
+### Edge Functions
+
+`supabase/functions/` — לוגיקת שרת עם service_role (עוקף RLS). כל שינוי כספי/סטטוס
+עובר רק כאן, לעולם לא מהדפדפן.
+
+- **`create-booking`** — מודל **הזמנה מיידית**. שירות רגיל → מאשר מיד
+  (`booking.status='approved'`, `availability='booked'`); שירות עם
+  `requires_approval` (שיקומי) → `pending`+`held` לתיאום ידני. גוזר
+  client_id/amount/location/status בשרת, נועל סלוט אטומית, מחזיר `{ id, status }`.
+  שולח מייל: רגיל → "שיעור חדש נקבע" לטל + "השיעור שלך נקבע" ללקוחה; מיוחד →
+  "בקשת שיעור חדשה" לטל. **אין** רשומות תשלום. (החליף את `create-booking-request`.)
+- **`decide-booking`** — טל מאשרת/דוחה בקשה. מאמתת `role='admin'` **בשרת**.
+  אישור → booking `approved` + `approved_at`, availability `booked`. דחייה →
+  booking `declined`, availability חוזר ל-`open`. מחזירה `{ booking }`. אחרי
+  העדכון — שולחת **מייל ללקוחה** (אושר / לא אושר; ראה "התראות מייל").
+- **`cancel-booking`** — לקוחה מבטלת שיעור משלה (`approved` או `pending`, עתידי).
+  **מדיניות 24ש':** מעל 24ש' לפני (או pending) → `cancellation_type='free'`, fee 0;
+  פחות מ-24ש' לשיעור מאושר → `'late'` + `cancellation_fee_amount=amount` (השיעור
+  מחויב במלואו). בכל מקרה booking→`cancelled` + הסלוט משוחרר (`held/booked → open`)
+  + נרשמים פרטי הביטול + מייל "שיעור בוטל" לטל. בלי גבייה/החזר בפועל.
+- **`get-tal-address`** — מחזיר את הכתובת המדויקת של טל ללקוחה **רק** למיקום
+  שבו יש לה שיעור `approved`. קורא את `settings.business_private` (admin-only),
+  מאמת בעלות+אישור בשרת. מחזיר `{ addresses: { tal_oranit?, tal_kfar_yona? } }`.
+- **`expire-stale-bookings`** — שחרור בקשות תקועות (maintenance). מוצא bookings
+  `pending` שעבר להן `decide_deadline` (או 48ש' מ-`created_at` כ-fallback) →
+  booking `expired` + availability חוזר ל-`open`. **idempotent** (guard על
+  pending/held), לא נוגע ב-approved/declined/cancelled. הרשאה: header
+  `x-cron-secret` = `CRON_SECRET`, או JWT של admin. מחזיר
+  `{ expired_count, released_slots_count, skipped_count }`. ראה "תזמון".
+> **כרטיסיות (Phase B):** `admin-update-booking-status` (complete/no_show) ו-
+> `cancel-booking` (late) מנכים שיעור מכרטיסייה דרך העזר המשותף
+> `supabase/functions/_shared/balance.ts` (`recordLessonUsage`) — מתאים לפי
+> שירות+מיקום, idempotent דרך `UNIQUE(booking_id)`, ולא מפיל אם אין כרטיסייה.
+> **לאחר 0013 — לפרוס מחדש את שתי הפונקציות.**
+
+- **`admin-update-booking-status`** — טל מנהלת מחזור חיי שיעור מהיומן. מאמתת
+  `role='admin'` בשרת; רק שיעור `approved` ניתן לעדכון. `complete`→`completed`+
+  `completed_at`; `no_show`→`no_show`+`no_show_at`; `admin_cancel`→`cancelled`
+  (`cancelled_by='admin'`, `cancellation_type='admin'`, fee 0) + שחרור הסלוט אם
+  עתידי + מייל "השיעור בוטל" ללקוחה. מחזירה `{ booking }`.
+- **`generate-availability`** — admin בלבד. יוצר סלוטים ב-`availability` מתוך
+  `availability_rules` ל-30 הימים הקרובים (מחר והלאה). מדלג על סלוטים קיימים
+  ועל תאריכים ב-`availability_blocks`, לא נוגע ב-booked/held. מחזיר סיכום
+  `{ created, skipped_existing, skipped_blocked }`.
+
+  > ⚠️ עודכן — להריץ מחדש `supabase functions deploy generate-availability`.
+
+**פריסה (deploy):**
+```bash
+supabase functions deploy create-booking          # החליף את create-booking-request
+supabase functions deploy decide-booking
+supabase functions deploy cancel-booking
+supabase functions deploy admin-update-booking-status
+supabase functions deploy get-tal-address
+supabase functions deploy generate-availability
+# verify_jwt נשאר ON (ברירת מחדל) — הפלטפורמה דורשת JWT תקין לפני שהקוד רץ.
+
+# maintenance — נפרס עם --no-verify-jwt כדי שתזמון יוכל לקרוא עם x-cron-secret:
+npx supabase@latest secrets set CRON_SECRET=$(openssl rand -hex 24)
+supabase functions deploy expire-stale-bookings --no-verify-jwt
+```
+
+**Secrets נדרשים:** *אין צורך להגדיר ידנית.* `SUPABASE_URL` ו-
+`SUPABASE_SERVICE_ROLE_KEY` מוזרקים אוטומטית לכל Edge Function ב-Supabase.
+(אל תחשוף את ה-service role key בדפדפן — הוא נשאר רק בפונקציה.)
+
+### התראות מייל (Resend)
+
+עזר משותף `supabase/functions/_shared/notify.ts` שולח מיילים דרך **Resend**. אם
+המפתחות לא מוגדרים — **מדלג על השליחה** (לוג בשרת בלבד) ולעולם לא מפיל את הפעולה.
+
+**מתי נשלח מייל:**
+- **`create-booking-request`** → מייל **לטל** (`ADMIN_NOTIFICATION_EMAIL`): "בקשת שיעור חדשה התקבלה", עם פרטי הבקשה וכפתור "צפייה בבקשה".
+- **`decide-booking`** → מייל **ללקוחה** (לכתובת מ-`profiles.email`):
+  - אישור → "השיעור שלך אושר" — שירות/תאריך/שעה/מיקום + **כתובת מדויקת רק לאחר אישור** (אותו מודל פרטיות כמו `get-tal-address`), כפתור "צפייה בשיעורים שלי".
+  - דחייה → "עדכון לגבי בקשת השיעור שלך" — נוסח עדין שמזמין לבחור מועד אחר, כפתור "בחירת מועד אחר".
+
+**Secrets (server-side בלבד, לא נחשפים לדפדפן):**
+
+| secret | מה זה |
+|---|---|
+| `RESEND_API_KEY` | מפתח ה-API מ-resend.com |
+| `NOTIFICATION_FROM_EMAIL` | כתובת השולח (דומיין מאומת ב-Resend), למשל `טל פילאטיס <noreply@talpilates.co.il>` |
+| `ADMIN_NOTIFICATION_EMAIL` | המייל של טל (יעד התראת בקשה חדשה) |
+| `APP_ADMIN_URL` | בסיס כתובת לקישורי האדמין (למשל "צפייה בבקשה"), למשל `https://app.talpilates.co.il` |
+| `CLIENT_APP_URL` | בסיס כתובת לקישורי הלקוחה ("השיעורים שלי"/"בחירת מועד"). אם חסר — נופל ל-`APP_ADMIN_URL` (אותה אפליקציה) |
+
+```bash
+npx supabase@latest secrets set RESEND_API_KEY=...
+npx supabase@latest secrets set NOTIFICATION_FROM_EMAIL=...
+npx supabase@latest secrets set ADMIN_NOTIFICATION_EMAIL=...
+npx supabase@latest secrets set APP_ADMIN_URL=...
+npx supabase@latest secrets set CLIENT_APP_URL=...
+# אחרי הגדרת secrets — לפרוס מחדש את הפונקציות שמשתמשות בהן:
+supabase functions deploy create-booking-request
+supabase functions deploy decide-booking
+```
+
+> הדומיין של `NOTIFICATION_FROM_EMAIL` חייב להיות מאומת ב-Resend, אחרת השליחה תיכשל
+> (והפעולה עדיין תצליח — רק בלי מייל).
+
+**בדיקה מהדפדפן (הכי פשוט):** להתחבר לאפליקציה, לעבור את ה-wizard וללחוץ "שליחת
+בקשת שיעור". ואז ב-Dashboard → Table Editor:
+- `bookings` — שורה חדשה עם `status='pending'`, `client_id` שלך, `amount` נכון.
+- `availability` — הסלוט שנבחר עבר ל-`status='held'`.
+- ניסיון לקבוע את אותו סלוט פעם שנייה → "המועד הזה כבר נתפס" (409 `slot_taken`).
+
+**בדיקת לוח הניהול (admin):** עם משתמש שהוא `role='admin'` (ראה "הגדרת אדמין"
+למעלה) — להיכנס ל-**`/admin`** (או דרך כפתור "ניהול" בעמוד הבית). הבקשות הממתינות
+מופיעות; **אישור** → booking `approved` + slot `booked`; **דחייה** → booking
+`declined` + slot חוזר ל-`open`. משתמש שאינו admin שמנסה להיכנס ל-`/admin` → מסך
+"אין הרשאה".
+
+**בדיקה ב-curl (אופציונלי):** צריך access token של משתמש מחובר — מ-console
+בדפדפן באפליקציה:
+```js
+JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.endsWith('-auth-token')))).access_token
+```
+ואז:
+```bash
+curl -i -X POST "https://<ref>.supabase.co/functions/v1/create-booking-request" \
+  -H "Authorization: Bearer <USER_ACCESS_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"serviceId":"<service-uuid>","availabilityId":"<open-slot-uuid>","location":"tal_oranit"}'
+# → 201 { "id": "...", "status": "pending" }
+```
+
+**הרצה מקומית:** `supabase functions serve create-booking-request` (משתמש ב-stack
+המקומי של `supabase start`). **לוגים:** `supabase functions logs create-booking-request`.
+
+### מודל פרטיות — הכתובת של טל
+
+הכתובת המדויקת של טל נחשפת ללקוחה **רק אחרי אישור** — ההגנה היא ב-DB/API, לא רק ב-UI:
+
+- **`settings.business`** (ציבורי, נקרא ע"י כל מחובר): שדות לא-רגישים בלבד (`name`, `owner`).
+- **`settings.business_private`** (admin בלבד דרך RLS): `oranit_address`, `kfar_yona_address`, `phone`. לקוח רגיל **לא** יכול לקרוא אותו ישירות מה-API.
+- חשיפה ללקוחה מאושרת: רק דרך Edge Function **`get-tal-address`** (service_role), שמחזיר כתובת אך ורק למיקום שבו ללקוחה יש שיעור `approved`. `pending`/`declined` → תווית מיקום בלבד, בלי כתובת.
+- מסך "השיעורים שלי" כבר לא קורא `settings.business` — הוא מבקש את הכתובת מהנתיב המאומת.
+
+### תזמון `expire-stale-bookings`
+
+לא חובה להגדיר תזמון מיד — אפשר להריץ ידנית. הפונקציה idempotent, אז בטוח להריץ
+שוב ושוב. הרצה ידנית (אחרי `secrets set CRON_SECRET` ו-deploy עם `--no-verify-jwt`):
+
+```bash
+curl -i -X POST "https://<ref>.functions.supabase.co/expire-stale-bookings" \
+  -H "x-cron-secret: <CRON_SECRET>"
+# → { "expired_count": N, "released_slots_count": N, "skipped_count": 0 }
+```
+
+**אפשרויות תזמון אוטומטי (לבחירה בהמשך):**
+- **Supabase Scheduled Functions / `pg_cron`** — לתזמן קריאת HTTP ל-Edge Function (למשל כל שעה) עם header `x-cron-secret`.
+- **GitHub Actions** — workflow עם `schedule: cron` שמריץ את ה-`curl` למעלה (ה-`CRON_SECRET` כ-repo secret). דומה ל-keepalive הקיים.
+- **שירות cron חיצוני** (Uptime Robot / cron-job.org) — POST לכתובת עם ה-header.
 
 ## Cloudflare Pages
 

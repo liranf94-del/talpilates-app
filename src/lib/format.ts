@@ -7,6 +7,7 @@ const TZ = 'Asia/Jerusalem'
 /** "יום שלישי, 1 ביולי" */
 export function formatDateLong(date: string | Date): string {
   const d = typeof date === 'string' ? parseDateOnly(date) : date
+  if (Number.isNaN(d.getTime())) return ''
   return new Intl.DateTimeFormat('he-IL', {
     weekday: 'long',
     day: 'numeric',
@@ -18,6 +19,7 @@ export function formatDateLong(date: string | Date): string {
 /** "ג׳ 1.7" — קצר לרשימות */
 export function formatDateShort(date: string | Date): string {
   const d = typeof date === 'string' ? parseDateOnly(date) : date
+  if (Number.isNaN(d.getTime())) return ''
   const weekday = new Intl.DateTimeFormat('he-IL', {
     weekday: 'short',
     timeZone: TZ,
@@ -87,9 +89,12 @@ export function formatRelative(iso: string): string {
 
 // ---- helpers ----
 
-/** מפרש "YYYY-MM-DD" כתאריך מקומי (לא UTC) כדי למנוע הזזת יום */
+/**
+ * מפרש תאריך מקומי (לא UTC) כדי למנוע הזזת יום. מקבל גם timestamptz מלא
+ * (למשל "2026-06-28T10:00:00+00:00") — לוקח רק את חלק התאריך (10 התווים הראשונים).
+ */
 function parseDateOnly(s: string): Date {
-  const [y, m, d] = s.split('-').map(Number)
+  const [y, m, d] = s.slice(0, 10).split('-').map(Number)
   return new Date(y, (m ?? 1) - 1, d ?? 1)
 }
 

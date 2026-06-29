@@ -34,7 +34,7 @@ export function CompleteProfile() {
     setSaving(false)
 
     if (error) {
-      toast.error('שמירה נכשלה. נסי שוב.')
+      toast.error('שמירה נכשלה. יש לנסות שוב.')
       return
     }
     await refreshProfile()
