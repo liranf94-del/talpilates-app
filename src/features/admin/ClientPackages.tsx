@@ -240,7 +240,16 @@ function CardRow({
           <div className="text-xs text-muted">
             נותרו {card.remaining} מתוך {card.total}
             {card.expires_at && ` · עד ${fmt(card.expires_at)}`}
-            {!active && ` · ${card.status === 'used_up' ? 'נוצלה' : card.status}`}
+            {!active &&
+              ` · ${
+                card.status === 'used_up'
+                  ? 'נוצלה'
+                  : card.status === 'expired'
+                    ? 'פג תוקף'
+                    : card.status === 'cancelled'
+                      ? 'בוטלה'
+                      : card.status
+              }`}
           </div>
         </div>
         {!editing && active && (

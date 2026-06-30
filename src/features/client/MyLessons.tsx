@@ -41,8 +41,8 @@ function isCancellable(b: MyBooking): boolean {
 }
 
 const STATUS_BADGE: Record<string, { label: string; className: string }> = {
-  pending: { label: 'ממתין לאישור', className: 'bg-accent-soft text-accent' },
-  approved: { label: 'אושר', className: 'bg-accent text-white' },
+  pending: { label: 'ממתין לתיאום', className: 'bg-accent-soft text-accent' },
+  approved: { label: 'נקבע', className: 'bg-accent text-white' },
   declined: { label: 'נדחה', className: 'bg-bg text-muted' },
   expired: { label: 'פג תוקף', className: 'bg-bg text-muted' },
   cancelled: { label: 'בוטל', className: 'bg-bg text-muted' },
@@ -125,9 +125,7 @@ export function MyLessons() {
       <div className="mx-auto w-full max-w-md px-5 py-8">
         <header>
           <h1 className="text-2xl font-extrabold text-ink">השיעורים שלי</h1>
-          <p className="mt-1 text-sm text-muted">
-            הבקשות והשיעורים שלך, במקום אחד.
-          </p>
+          <p className="mt-1 text-sm text-muted">השיעורים שלך, במקום אחד.</p>
         </header>
 
         {loading && (
@@ -142,7 +140,7 @@ export function MyLessons() {
             <EmptyState
               icon="🌿"
               title="עדיין אין שיעורים"
-              description="כאן יופיעו הבקשות והשיעורים שלך."
+              description="כאן יופיעו השיעורים שלך."
               action={
                 <Button onClick={() => navigate('/book')}>קביעת שיעור</Button>
               }
