@@ -16,6 +16,7 @@ export interface PackageUsageRow {
   id: string
   usage_type: string
   used_at: string
+  restored_at: string | null
   booking: {
     date: string
     start_time: string
@@ -57,8 +58,10 @@ export function useMyPackage() {
       supabase
         .from('punch_card_usages')
         .select(
-          'id, usage_type, used_at, booking:bookings(date, start_time, service:services(name))',
+          'id, usage_type, used_at, restored_at, booking:bookings(date, start_time, service:services(name))',
         )
+        // ללקוחה מציגים רק ניצולים פעילים (החזרה = תיקון, נעלם מההיסטוריה)
+        .is('restored_at', null)
         .order('used_at', { ascending: false }),
     ])
     setCards((c.data as unknown as PunchCardWithPlan[]) ?? [])

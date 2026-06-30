@@ -1,17 +1,22 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Sheet } from '@/components/ui'
+import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
 import { cn } from '@/lib/cn'
 
+const PRIVACY_URL = 'https://www.talpilates.co.il/privacy-policy'
+
 /**
  * מעטפת האפליקציה: תוכן + ניווט תחתון קבוע (mobile-first, RTL).
- * הניווט תלוי תפקיד — לטל (admin) לוח ניהול מלא, ללקוחה ניווט פשוט.
+ * 4 פריטים בלבד בניווט; משניים נכנסים ל"עוד" (אדמין) או לתפריט חשבון (לקוחה).
  */
 export function AppShell({ children }: { children: ReactNode }) {
+  const { isAdmin } = useAuth()
   return (
     <div className="min-h-svh pb-[calc(5rem+env(safe-area-inset-bottom))]">
+      {!isAdmin && <AccountMenu />}
       {children}
       <BottomNav />
     </div>
@@ -24,6 +29,7 @@ interface NavItem {
   path?: string
   onClick?: () => void
   active: (path: string) => boolean
+  badge?: number
 }
 
 function BottomNav() {
@@ -31,18 +37,36 @@ function BottomNav() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [moreOpen, setMoreOpen] = useState(false)
+  const [pending, setPending] = useState(0)
+
+  // ספירת בקשות מיוחדות ממתינות — תג על "עוד" כדי לא להסתיר התראות
+  useEffect(() => {
+    if (!isAdmin) return
+    let active = true
+    supabase
+      .from('bookings')
+      .select('*', { count: 'exact', head: true })
+      .eq('status', 'pending')
+      .then(({ count }) => {
+        if (active) setPending(count ?? 0)
+      })
+    return () => {
+      active = false
+    }
+  }, [isAdmin])
 
   const adminItems: NavItem[] = [
     { label: 'בית', path: '/admin', icon: <IconHome />, active: (p) => p === '/admin' },
-    { label: 'בקשות', path: '/admin/requests', icon: <IconInbox />, active: (p) => p.startsWith('/admin/requests') },
     { label: 'יומן', path: '/admin/calendar', icon: <IconCalendar />, active: (p) => p.startsWith('/admin/calendar') },
-    { label: 'זמינות', path: '/admin/availability', icon: <IconClock />, active: (p) => p.startsWith('/admin/availability') },
+    { label: 'לקוחות', path: '/admin/clients', icon: <IconUsers />, active: (p) => p.startsWith('/admin/clients') },
     {
       label: 'עוד',
       icon: <IconMore />,
       onClick: () => setMoreOpen(true),
+      badge: pending,
       active: (p) =>
-        p.startsWith('/admin/clients') ||
+        p.startsWith('/admin/availability') ||
+        p.startsWith('/admin/requests') ||
         p.startsWith('/admin/packages') ||
         p.startsWith('/admin/settings'),
     },
@@ -50,10 +74,9 @@ function BottomNav() {
 
   const clientItems: NavItem[] = [
     { label: 'בית', path: '/', icon: <IconHome />, active: (p) => p === '/' },
-    { label: 'הזמנה', path: '/book', icon: <IconPlus />, active: (p) => p.startsWith('/book') },
-    { label: 'שיעורים', path: '/my', icon: <IconList />, active: (p) => p.startsWith('/my') },
+    { label: 'קביעת שיעור', path: '/book', icon: <IconPlus />, active: (p) => p.startsWith('/book') },
+    { label: 'השיעורים שלי', path: '/my', icon: <IconList />, active: (p) => p.startsWith('/my') },
     { label: 'כרטיסייה', path: '/package', icon: <IconTicket />, active: (p) => p.startsWith('/package') },
-    { label: 'פרופיל', path: '/profile', icon: <IconUser />, active: (p) => p.startsWith('/profile') },
   ]
 
   const items = isAdmin ? adminItems : clientItems
@@ -76,7 +99,14 @@ function BottomNav() {
                   isActive ? 'text-accent' : 'text-muted hover:text-ink',
                 )}
               >
-                {item.icon}
+                <span className="relative">
+                  {item.icon}
+                  {item.badge ? (
+                    <span className="absolute -top-1.5 -left-2 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
+                      {item.badge > 9 ? '9+' : item.badge}
+                    </span>
+                  ) : null}
+                </span>
                 <span className="leading-none">{item.label}</span>
               </button>
             )
@@ -84,14 +114,24 @@ function BottomNav() {
         </div>
       </nav>
 
+      {/* "עוד" של האדמין — מסכים משניים */}
       <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="עוד">
         <div className="space-y-1 pb-2">
           <SheetLink
-            label="לקוחות"
-            icon={<IconUser />}
+            label="זמינות"
+            icon={<IconClock />}
             onClick={() => {
               setMoreOpen(false)
-              navigate('/admin/clients')
+              navigate('/admin/availability')
+            }}
+          />
+          <SheetLink
+            label="בקשות מיוחדות"
+            icon={<IconInbox />}
+            badge={pending}
+            onClick={() => {
+              setMoreOpen(false)
+              navigate('/admin/requests')
             }}
           />
           <SheetLink
@@ -124,14 +164,67 @@ function BottomNav() {
   )
 }
 
+/** תפריט חשבון ללקוחה — כפתור קטן בפינה + גיליון. */
+function AccountMenu() {
+  const navigate = useNavigate()
+  const { signOut } = useAuth()
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button
+        onClick={() => setOpen(true)}
+        aria-label="החשבון שלי"
+        className="fixed left-4 top-[calc(0.75rem+env(safe-area-inset-top))] z-40 grid h-10 w-10 place-items-center rounded-full border border-line bg-bg/90 text-ink shadow-soft backdrop-blur"
+      >
+        <IconUser />
+      </button>
+
+      <Sheet open={open} onClose={() => setOpen(false)} title="החשבון שלי">
+        <div className="space-y-1 pb-2">
+          <SheetLink
+            label="פרופיל"
+            icon={<IconUser />}
+            onClick={() => {
+              setOpen(false)
+              navigate('/profile')
+            }}
+          />
+          <a
+            href={PRIVACY_URL}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => setOpen(false)}
+            className="flex w-full items-center gap-3 rounded-2xl px-3 py-3.5 text-right text-ink transition-colors hover:bg-surface"
+          >
+            <span className="text-muted">
+              <IconShield />
+            </span>
+            <span className="font-medium">מדיניות פרטיות</span>
+          </a>
+          <SheetLink
+            label="התנתקות"
+            icon={<IconLogout />}
+            onClick={() => {
+              setOpen(false)
+              signOut()
+            }}
+          />
+        </div>
+      </Sheet>
+    </>
+  )
+}
+
 function SheetLink({
   label,
   icon,
   onClick,
+  badge,
 }: {
   label: string
   icon: ReactNode
   onClick: () => void
+  badge?: number
 }) {
   return (
     <button
@@ -140,6 +233,11 @@ function SheetLink({
     >
       <span className="text-muted">{icon}</span>
       <span className="font-medium">{label}</span>
+      {badge ? (
+        <span className="mr-auto grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1.5 text-xs font-bold text-white">
+          {badge > 9 ? '9+' : badge}
+        </span>
+      ) : null}
     </button>
   )
 }
@@ -225,11 +323,26 @@ const IconUser = () =>
       <path d="M5.5 20a6.5 6.5 0 0 1 13 0" />
     </>,
   )
+const IconUsers = () =>
+  svg(
+    <>
+      <circle cx="9" cy="8" r="3" />
+      <path d="M3.5 19a5.5 5.5 0 0 1 11 0" />
+      <path d="M16 5.5a3 3 0 0 1 0 5.5M16.5 13.5a5.5 5.5 0 0 1 4 5.5" />
+    </>,
+  )
 const IconSettings = () =>
   svg(
     <>
       <circle cx="12" cy="12" r="3" />
       <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8" />
+    </>,
+  )
+const IconShield = () =>
+  svg(
+    <>
+      <path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" />
+      <path d="M9 12l2 2 4-4" />
     </>,
   )
 const IconLogout = () =>

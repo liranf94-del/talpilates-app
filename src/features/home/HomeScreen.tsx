@@ -9,7 +9,7 @@ import { SERVICE_META } from '@/lib/types'
 
 export function HomeScreen() {
   const navigate = useNavigate()
-  const { profile, signOut } = useAuth()
+  const { profile } = useAuth()
   const { services, loading } = useServices()
   const { totalRemaining } = useMyPackage()
   const firstName = profile?.full_name?.split(' ')[0] ?? ''
@@ -26,17 +26,9 @@ export function HomeScreen() {
           />
         </div>
 
-        <header className="mt-7 flex items-center justify-between">
-          <div>
-            <p className="text-sm text-muted">שלום,</p>
-            <h1 className="text-2xl font-extrabold text-ink">{firstName} 👋</h1>
-          </div>
-          <button
-            onClick={() => signOut()}
-            className="rounded-full px-3 py-1.5 text-sm font-medium text-muted transition-colors hover:bg-surface hover:text-ink"
-          >
-            התנתקות
-          </button>
+        <header className="mt-7">
+          <p className="text-sm text-muted">שלום,</p>
+          <h1 className="text-2xl font-extrabold text-ink">{firstName} 👋</h1>
         </header>
 
       {/*

@@ -25,7 +25,7 @@ export function useAdminClientPackages(clientId: string) {
     const { data: u } = await supabase
       .from('punch_card_usages')
       .select(
-        'id, usage_type, used_at, booking:bookings(date, start_time, service:services(name))',
+        'id, usage_type, used_at, restored_at, booking:bookings(date, start_time, service:services(name))',
       )
       .in('punch_card_id', ids)
       .order('used_at', { ascending: false })

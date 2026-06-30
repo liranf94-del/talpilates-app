@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { Button, Input, useToast } from '@/components/ui'
+import { Button, Input, Sheet, useToast } from '@/components/ui'
+import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
 import { useAdminClientPackages } from '@/hooks/useAdminPackages'
 import { usePlans } from '@/hooks/usePackages'
-import type { PunchCardWithPlan } from '@/hooks/usePackages'
+import type { PackageUsageRow, PunchCardWithPlan } from '@/hooks/usePackages'
 import type { Plan, ServiceSlug } from '@/lib/types'
 import { cn } from '@/lib/cn'
 
@@ -37,10 +38,13 @@ function fmt(s: string): string {
 export function ClientPackages({ clientId }: { clientId: string }) {
   const { session } = useAuth()
   const toast = useToast()
-  const { cards, usages, createCard, updateCard } =
+  const { cards, usages, createCard, updateCard, reload } =
     useAdminClientPackages(clientId)
   const { plans } = usePlans()
   const [adding, setAdding] = useState(false)
+  const [restoreTarget, setRestoreTarget] = useState<PackageUsageRow | null>(
+    null,
+  )
 
   return (
     <div>
@@ -102,24 +106,110 @@ export function ClientPackages({ clientId }: { clientId: string }) {
         <div className="mt-4">
           <div className="mb-1 text-xs font-semibold text-muted">ניצול</div>
           <div className="space-y-1">
-            {usages.slice(0, 8).map((u) => (
-              <div
-                key={u.id}
-                className="flex items-center justify-between rounded-lg bg-bg px-3 py-1.5 text-xs"
-              >
-                <span className="text-ink">
-                  {u.booking?.service?.name ?? 'שיעור'}
-                  {u.booking?.date && ` · ${fmt(u.booking.date)}`}
-                </span>
-                <span className="shrink-0 text-muted">
-                  {USAGE_LABEL[u.usage_type] ?? u.usage_type}
-                </span>
-              </div>
-            ))}
+            {usages.slice(0, 12).map((u) => {
+              const restored = Boolean(u.restored_at)
+              return (
+                <div
+                  key={u.id}
+                  className="flex items-center justify-between gap-2 rounded-lg bg-bg px-3 py-1.5 text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="text-ink">
+                      {u.booking?.service?.name ?? 'שיעור'}
+                      {u.booking?.date && ` · ${fmt(u.booking.date)}`}
+                    </div>
+                    <div className="text-muted">
+                      {restored
+                        ? 'הוחזר לכרטיסייה'
+                        : `נוכה שיעור · ${USAGE_LABEL[u.usage_type] ?? u.usage_type}`}
+                    </div>
+                  </div>
+                  {!restored && (
+                    <button
+                      onClick={() => setRestoreTarget(u)}
+                      className="shrink-0 font-medium text-accent"
+                    >
+                      החזרה
+                    </button>
+                  )}
+                </div>
+              )
+            })}
           </div>
         </div>
       )}
+
+      {restoreTarget && (
+        <RestoreSheet
+          usage={restoreTarget}
+          onClose={() => setRestoreTarget(null)}
+          onDone={async () => {
+            setRestoreTarget(null)
+            await reload()
+          }}
+        />
+      )}
     </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// גיליון החזרת שיעור לכרטיסייה (תיקון ניהולי)
+// ---------------------------------------------------------------------------
+function RestoreSheet({
+  usage,
+  onClose,
+  onDone,
+}: {
+  usage: PackageUsageRow
+  onClose: () => void
+  onDone: () => Promise<void>
+}) {
+  const toast = useToast()
+  const [reason, setReason] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  async function confirm() {
+    setSaving(true)
+    const { data, error } = await supabase.functions.invoke(
+      'restore-punch-card-usage',
+      { body: { usage_id: usage.id, reason: reason.trim() || null } },
+    )
+    setSaving(false)
+    if (error || !data?.usage) {
+      toast.error('ההחזרה נכשלה. אפשר לנסות שוב.')
+      return
+    }
+    toast.success('השיעור הוחזר לכרטיסייה')
+    await onDone()
+  }
+
+  return (
+    <Sheet open variant="center" title="החזרת שיעור לכרטיסייה" onClose={onClose}>
+      <p className="text-sm text-muted">
+        השיעור יוחזר ליתרת הכרטיסייה של הלקוחה. פעולה זו מיועדת לתיקון טעות ניהולית.
+      </p>
+      <Input
+        label="סיבת ההחזרה (לא חובה)"
+        className="mt-3"
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        placeholder="למשל: סומן בטעות כהושלם"
+      />
+      <div className="mt-4 flex gap-3">
+        <Button fullWidth loading={saving} onClick={confirm}>
+          החזרת השיעור
+        </Button>
+        <Button
+          variant="secondary"
+          fullWidth
+          disabled={saving}
+          onClick={onClose}
+        >
+          ביטול
+        </Button>
+      </div>
+    </Sheet>
   )
 }
 

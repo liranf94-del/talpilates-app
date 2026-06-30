@@ -53,6 +53,7 @@ supabase db push          # מריץ את supabase/migrations/*
 - `0011_cancellation_tracking.sql` — עמודות ביטול ב-`bookings`: `cancelled_at/cancelled_by/cancellation_type/cancellation_note/cancellation_fee_amount` (מדיניות 24ש')
 - `0012_lesson_lifecycle.sql` — `bookings.completed_at/no_show_at/admin_action_note` (פעולות אדמין מהיומן)
 - `0013_packages.sql` — `plans` (קטלוג) + הרחבת `punch_cards` (plan_id/expires_at/status/…) + `punch_card_usages` (ניצול, UNIQUE booking_id) + RLS + seed מחירון
+- `0014_usage_restore.sql` — `punch_card_usages.restored_by/restore_reason` (תיקון ניהולי — החזרת שיעור לכרטיסייה)
 
 **הגדרת אדמין (טל):** אחרי שטל נרשמת, להריץ ב-SQL editor:
 ```sql
@@ -107,6 +108,10 @@ update public.profiles set role = 'admin' where email = '<המייל של טל>'
 > שירות+מיקום, idempotent דרך `UNIQUE(booking_id)`, ולא מפיל אם אין כרטיסייה.
 > **לאחר 0013 — לפרוס מחדש את שתי הפונקציות.**
 
+- **`restore-punch-card-usage`** — תיקון ניהולי (admin בלבד): מחזיר שיעור שנוכה
+  בטעות. מסמן `restored_at/restored_by/restore_reason` (guard מונע החזרה כפולה),
+  `remaining += 1` עד `total`, ומחזיר כרטיסייה מ-`used_up` ל-`active` אם לא פגה.
+  מחזיר `{ usage, card }`.
 - **`admin-update-booking-status`** — טל מנהלת מחזור חיי שיעור מהיומן. מאמתת
   `role='admin'` בשרת; רק שיעור `approved` ניתן לעדכון. `complete`→`completed`+
   `completed_at`; `no_show`→`no_show`+`no_show_at`; `admin_cancel`→`cancelled`
@@ -125,6 +130,7 @@ supabase functions deploy create-booking          # החליף את create-booki
 supabase functions deploy decide-booking
 supabase functions deploy cancel-booking
 supabase functions deploy admin-update-booking-status
+supabase functions deploy restore-punch-card-usage
 supabase functions deploy get-tal-address
 supabase functions deploy generate-availability
 # verify_jwt נשאר ON (ברירת מחדל) — הפלטפורמה דורשת JWT תקין לפני שהקוד רץ.
