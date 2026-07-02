@@ -13,6 +13,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { sendBookingCancelledByAdminToClient } from '../_shared/notify.ts'
 import { recordLessonUsage } from '../_shared/balance.ts'
+import { ensureBookingPayment } from '../_shared/payments.ts'
+import type { PaymentMethod } from '../_shared/payments.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -61,7 +63,13 @@ Deno.serve(async (req: Request) => {
     .maybeSingle()
   if (me?.role !== 'admin') return json({ error: 'forbidden' }, 403)
 
-  let body: { booking_id?: string; action?: Action; note?: string | null }
+  let body: {
+    booking_id?: string
+    action?: Action
+    note?: string | null
+    // "שולם?" מגיליון סימון-כהושלם: bit/cash/bank_transfer = שולם; not_yet = ממתין
+    paid_method?: PaymentMethod | 'not_yet' | null
+  }
   try {
     body = await req.json()
   } catch {
@@ -77,7 +85,7 @@ Deno.serve(async (req: Request) => {
   const { data: booking } = await admin
     .from('bookings')
     .select(
-      'id, status, availability_id, date, start_time, client_id, location_mode,' +
+      'id, status, availability_id, date, start_time, client_id, location_mode, amount,' +
         ' client:profiles(full_name, email), service:services(name, slug, duration_min)',
     )
     .eq('id', booking_id)
@@ -137,6 +145,21 @@ Deno.serve(async (req: Request) => {
       serviceSlug: svc?.slug ?? '',
       locationMode: booking.location_mode,
       usageType: action === 'complete' ? 'completed' : 'no_show',
+    })
+
+    // פנקס תשלומים: רק אם לא נוכה מחבילה. כישלון לא מפיל את הפעולה.
+    //   הושלם → לפי "שולם?" מהגיליון (ברירת מחדל: שולם בביט);
+    //   אי-הגעה → חוב ממתין (טל יכולה לוותר מהמסך תשלומים).
+    const paidMethod = body.paid_method ?? 'bit'
+    await ensureBookingPayment(admin, {
+      bookingId: booking.id,
+      clientId: booking.client_id,
+      amount: Number(booking.amount ?? 0),
+      kind: action === 'complete' ? 'lesson' : 'no_show',
+      status:
+        action === 'no_show' || paidMethod === 'not_yet' ? 'pending' : 'paid',
+      method: paidMethod === 'not_yet' ? null : paidMethod,
+      createdBy: user.id,
     })
   }
 

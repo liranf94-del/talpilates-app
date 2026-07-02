@@ -14,6 +14,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { sendBookingCancelledToAdmin } from '../_shared/notify.ts'
 import { recordLessonUsage } from '../_shared/balance.ts'
+import { ensureBookingPayment } from '../_shared/payments.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -131,6 +132,15 @@ Deno.serve(async (req: Request) => {
       serviceSlug: svc?.slug ?? '',
       locationMode: booking.location_mode,
       usageType: 'late_cancel',
+    })
+
+    // פנקס תשלומים: חוב ביטול-מאוחר רק אם לא נוכה מחבילה. לא מפיל את הביטול.
+    await ensureBookingPayment(admin, {
+      bookingId: booking.id,
+      clientId: user.id,
+      amount: feeAmount,
+      kind: 'late_cancel',
+      status: 'pending',
     })
   }
 

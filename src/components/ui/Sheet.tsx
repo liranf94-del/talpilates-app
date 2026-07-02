@@ -48,27 +48,28 @@ export function Sheet({
         tabIndex={-1}
       />
 
+      {/* flex-col + overflow-hidden: הכותרת נשארת, ורק אזור התוכן גולל בפנים */}
       <div
         className={cn(
-          'relative z-10 bg-bg w-full',
+          'relative z-10 flex w-full flex-col overflow-hidden bg-bg',
           variant === 'bottom'
             ? 'mt-auto rounded-t-[1.75rem] max-h-[90svh] animate-slide-up'
-            : 'm-auto max-w-md rounded-[var(--radius-card)] animate-slide-up',
+            : 'm-auto max-h-[85svh] max-w-md rounded-[var(--radius-card)] animate-slide-up',
         )}
       >
         {variant === 'bottom' && (
-          <div className="flex justify-center pt-3">
+          <div className="flex shrink-0 justify-center pt-3">
             <span className="h-1.5 w-10 rounded-full bg-line" aria-hidden />
           </div>
         )}
 
         {title && (
-          <header className="px-5 pt-4 pb-2">
+          <header className="shrink-0 px-5 pt-4 pb-2">
             <h2 className="text-lg font-bold text-ink">{title}</h2>
           </header>
         )}
 
-        <div className="px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-2 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-2">
           {children}
         </div>
       </div>

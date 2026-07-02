@@ -19,7 +19,7 @@ export function AdminPackages() {
       <div className="mx-auto w-full max-w-md px-5 py-8">
         <header>
           <p className="text-sm text-muted">לוח ניהול</p>
-          <h1 className="text-2xl font-extrabold text-ink">כרטיסיות פעילות</h1>
+          <h1 className="text-2xl font-extrabold text-ink">חבילות פעילות</h1>
         </header>
 
         <div className="mt-6 space-y-3">
@@ -28,8 +28,8 @@ export function AdminPackages() {
           {cards && cards.length === 0 && (
             <EmptyState
               icon="🎟️"
-              title="אין כרטיסיות פעילות"
-              description="כרטיסיות מוקצות מתוך מסך לקוחות → פרטי לקוחה."
+              title="אין חבילות פעילות"
+              description="חבילות מוקצות מתוך מסך לקוחות ← פרטי לקוחה. כשתוקצה חבילה, היא תופיע כאן עם היתרה."
             />
           )}
 
@@ -40,7 +40,7 @@ export function AdminPackages() {
                   {c.client?.full_name ?? 'לקוחה'}
                 </div>
                 <div className="text-xs text-muted">
-                  {c.plan?.title ?? 'כרטיסייה'}
+                  {c.plan?.title ?? 'חבילה'}
                   {c.expires_at && ` · עד ${fmt(c.expires_at)}`}
                 </div>
               </div>

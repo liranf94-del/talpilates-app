@@ -66,7 +66,7 @@ export function Profile() {
           <h2 className="font-bold text-ink">חשבון</h2>
           <div className="mt-3 space-y-3">
             <Button fullWidth onClick={() => navigate('/book')}>
-              קביעת שיעור
+              הזמנת שיעור
             </Button>
             <a
               href={PRIVACY_URL}

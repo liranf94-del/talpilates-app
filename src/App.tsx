@@ -9,7 +9,11 @@ import { BookingWizard } from '@/features/booking/BookingWizard'
 import { MyLessons } from '@/features/client/MyLessons'
 import { MyPackage } from '@/features/client/MyPackage'
 import { Profile } from '@/features/client/Profile'
+import { Messages } from '@/features/client/Messages'
 import { AdminDashboard } from '@/features/admin/AdminDashboard'
+import { AdminAnnouncements } from '@/features/admin/AdminAnnouncements'
+import { AdminPlanRequests } from '@/features/admin/AdminPlanRequests'
+import { AdminPayments } from '@/features/admin/AdminPayments'
 import { AdminRequests } from '@/features/admin/AdminRequests'
 import { AdminCalendar } from '@/features/admin/AdminCalendar'
 import { AdminClients } from '@/features/admin/AdminClients'
@@ -53,9 +57,22 @@ export default function App() {
       <Route path="/my" element={requireAuth(<MyLessons />)} />
       <Route path="/package" element={requireAuth(<MyPackage />)} />
       <Route path="/profile" element={requireAuth(<Profile />)} />
+      <Route path="/messages" element={requireAuth(<Messages />)} />
 
       {/* טל (admin) */}
       <Route path="/admin" element={requireAdmin(<AdminDashboard />)} />
+      <Route
+        path="/admin/announcements"
+        element={requireAdmin(<AdminAnnouncements />)}
+      />
+      <Route
+        path="/admin/plan-requests"
+        element={requireAdmin(<AdminPlanRequests />)}
+      />
+      <Route
+        path="/admin/payments"
+        element={requireAdmin(<AdminPayments />)}
+      />
       <Route path="/admin/requests" element={requireAdmin(<AdminRequests />)} />
       <Route
         path="/admin/availability"

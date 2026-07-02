@@ -89,3 +89,51 @@ export function useMyPackage() {
     reload: load,
   }
 }
+
+/**
+ * האם שיעור ינוכה מחבילה פעילה? (לשימוש אדמין, לפני סימון-כהושלם.)
+ * משקף 1:1 את כללי ההתאמה של recordLessonUsage בשרת: כרטיסייה פעילה עם יתרה,
+ * שירות/מיקום תואמים (null = הכל), תוקף לא פג. השרת נשאר המקור האמין —
+ * גם אם הבדיקה כאן שוגה, הוא לא יירשם חיוב על שיעור שנוכה.
+ */
+export function useLessonPackageCoverage(input: {
+  clientId: string
+  serviceSlug: string | null
+  locationMode: string
+  enabled: boolean
+}): 'checking' | 'covered' | 'none' {
+  const [state, setState] = useState<'checking' | 'covered' | 'none'>('checking')
+  const { clientId, serviceSlug, locationMode, enabled } = input
+
+  useEffect(() => {
+    if (!enabled) return
+    let active = true
+    setState('checking')
+    supabase
+      .from('punch_cards')
+      .select('id, service_slug, location_mode, remaining, expires_at')
+      .eq('client_id', clientId)
+      .eq('status', 'active')
+      .gt('remaining', 0)
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) {
+          setState('none') // ספק → שואלים "שולם?"; השרת ממילא מכריע נכון
+          return
+        }
+        const today = israelToday()
+        const match = (data ?? []).find(
+          (c) =>
+            (c.service_slug == null || c.service_slug === serviceSlug) &&
+            (c.location_mode == null || c.location_mode === locationMode) &&
+            (c.expires_at == null || c.expires_at >= today),
+        )
+        setState(match ? 'covered' : 'none')
+      })
+    return () => {
+      active = false
+    }
+  }, [clientId, serviceSlug, locationMode, enabled])
+
+  return state
+}

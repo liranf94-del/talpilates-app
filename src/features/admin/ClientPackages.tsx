@@ -49,7 +49,7 @@ export function ClientPackages({ clientId }: { clientId: string }) {
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-ink">כרטיסיות</h3>
+        <h3 className="text-sm font-semibold text-ink">חבילות ויתרות</h3>
         {!adding && (
           <button
             onClick={() => setAdding(true)}
@@ -61,7 +61,7 @@ export function ClientPackages({ clientId }: { clientId: string }) {
       </div>
 
       {cards.length === 0 && !adding && (
-        <p className="text-sm text-muted">אין כרטיסיות.</p>
+        <p className="text-sm text-muted">אין עדיין חבילות ללקוחה זו.</p>
       )}
 
       <div className="space-y-2">
@@ -96,7 +96,7 @@ export function ClientPackages({ clientId }: { clientId: string }) {
               toast.error('הוספה נכשלה. אפשר לנסות שוב.')
               return
             }
-            toast.success('הכרטיסייה נוספה')
+            toast.success('החבילה נוספה')
             setAdding(false)
           }}
         />
@@ -120,8 +120,8 @@ export function ClientPackages({ clientId }: { clientId: string }) {
                     </div>
                     <div className="text-muted">
                       {restored
-                        ? 'הוחזר לכרטיסייה'
-                        : `נוכה שיעור · ${USAGE_LABEL[u.usage_type] ?? u.usage_type}`}
+                        ? 'הוחזר לחבילה'
+                        : `נוכה שיעור מהחבילה · ${USAGE_LABEL[u.usage_type] ?? u.usage_type}`}
                     </div>
                   </div>
                   {!restored && (
@@ -154,7 +154,7 @@ export function ClientPackages({ clientId }: { clientId: string }) {
 }
 
 // ---------------------------------------------------------------------------
-// גיליון החזרת שיעור לכרטיסייה (תיקון ניהולי)
+// גיליון החזרת שיעור לחבילה (תיקון ניהולי)
 // ---------------------------------------------------------------------------
 function RestoreSheet({
   usage,
@@ -180,14 +180,14 @@ function RestoreSheet({
       toast.error('ההחזרה נכשלה. אפשר לנסות שוב.')
       return
     }
-    toast.success('השיעור הוחזר לכרטיסייה')
+    toast.success('השיעור הוחזר לחבילה')
     await onDone()
   }
 
   return (
-    <Sheet open variant="center" title="החזרת שיעור לכרטיסייה" onClose={onClose}>
+    <Sheet open variant="center" title="החזרת שיעור לחבילה" onClose={onClose}>
       <p className="text-sm text-muted">
-        השיעור יוחזר ליתרת הכרטיסייה של הלקוחה. פעולה זו מיועדת לתיקון טעות ניהולית.
+        השיעור יוחזר ליתרת החבילה של הלקוחה. פעולה זו מיועדת לתיקון טעות ניהולית.
       </p>
       <Input
         label="סיבת ההחזרה (לא חובה)"
@@ -235,7 +235,7 @@ function CardRow({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="text-sm font-semibold text-ink">
-            {card.plan?.title ?? 'כרטיסייה'}
+            {card.plan?.title ?? 'חבילה'}
           </div>
           <div className="text-xs text-muted">
             נותרו {card.remaining} מתוך {card.total}
@@ -315,7 +315,7 @@ function AddForm({
   onCancel: () => void
 }) {
   const toast = useToast()
-  // כרטיסיות בלבד (לא שיעור בודד) להקצאה ידנית
+  // חבילות/מנויים בלבד (לא שיעור בודד) להקצאה ידנית
   const assignable = plans.filter((p) => p.plan_type !== 'single')
   const [planId, setPlanId] = useState(assignable[0]?.id ?? '')
   const [purchased, setPurchased] = useState(todayStr())
@@ -391,7 +391,7 @@ function AddForm({
 
       <div className="flex gap-2">
         <Button fullWidth loading={saving} onClick={save}>
-          הוספת כרטיסייה
+          הוספת חבילה
         </Button>
         <Button variant="secondary" fullWidth onClick={onCancel}>
           ביטול

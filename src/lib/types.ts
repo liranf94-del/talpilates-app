@@ -27,8 +27,6 @@ export type BookingStatus =
   | 'no_show'
   | 'cancelled'
 
-export type PaymentStatus = 'pending' | 'paid' | 'refunded' | 'failed'
-
 export type AvailabilityStatus = 'open' | 'held' | 'booked' | 'blocked'
 
 export type RecurringStatus = 'active' | 'paused' | 'cancelled'
@@ -97,17 +95,8 @@ export interface Booking {
   created_at: string
 }
 
-export interface Payment {
-  id: string
-  booking_id: string
-  grow_transaction_id: string | null
-  amount: number
-  status: PaymentStatus
-  invoice_url: string | null
-  paid_at: string | null
-  refunded_at: string | null
-  created_at: string
-}
+// הערה: public.payments (0001) היא טבלת Grow ישנה שלא בשימוש — הפנקס הידני
+// הוא public.payment_records (0017). ראו PaymentRecord בהמשך.
 
 export interface RecurringBooking {
   id: string
@@ -219,4 +208,85 @@ export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
   completed: 'התקיים',
   no_show: 'לא הגיע/ה',
   cancelled: 'בוטל',
+}
+
+/** הודעה מטעם טל (announcements) — נראית ללקוחות רק בחלון התאריכים. */
+export interface Announcement {
+  id: string
+  title: string
+  body: string
+  starts_on: string // YYYY-MM-DD
+  ends_on: string // YYYY-MM-DD
+  active: boolean
+  created_by: string | null
+  created_at: string
+}
+
+/** מטא-דאטה רשות של מסלול (plans.metadata) — טקסטים שיווקיים לקטלוג. */
+export interface PlanMetadata {
+  description?: string
+  suitable_for?: string
+  notes?: string
+}
+
+export type PlanRequestStatus = 'pending' | 'approved' | 'declined' | 'cancelled'
+
+/** בקשת רכישת חבילה / הצטרפות למנוי — מאושרת ידנית ע"י טל אחרי תשלום. */
+export interface PlanRequest {
+  id: string
+  client_id: string
+  plan_id: string
+  status: PlanRequestStatus
+  note: string | null
+  decline_reason: string | null
+  punch_card_id: string | null
+  decided_by: string | null
+  decided_at: string | null
+  created_at: string
+}
+
+// ---------------------------------------------------------------------------
+// תשלומים ידניים (public.payment_records) — פנקס רישום בלבד, בלי ספק סליקה.
+// (public.payments הישנה של Grow לא בשימוש.)
+// ---------------------------------------------------------------------------
+export type PaymentKind =
+  | 'lesson'
+  | 'no_show'
+  | 'late_cancel'
+  | 'package'
+  | 'membership'
+  | 'other'
+export type PaymentStatus = 'pending' | 'paid' | 'waived'
+export type PaymentMethod = 'bit' | 'cash' | 'bank_transfer' | 'other'
+
+export interface PaymentRecord {
+  id: string
+  client_id: string
+  amount_ils: number
+  kind: PaymentKind
+  status: PaymentStatus
+  method: PaymentMethod | null
+  paid_at: string | null
+  note: string | null
+  booking_id: string | null
+  plan_request_id: string | null
+  punch_card_id: string | null
+  created_by: string | null
+  created_at: string
+}
+
+export const PAYMENT_KIND_LABELS: Record<PaymentKind, string> = {
+  lesson: 'שיעור',
+  no_show: 'אי-הגעה',
+  late_cancel: 'ביטול מאוחר',
+  package: 'חבילה',
+  membership: 'מנוי',
+  other: 'אחר',
+}
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  bit: 'ביט',
+  cash: 'מזומן',
+  bank_transfer: 'העברה בנקאית',
+  other: 'אחר',
 }

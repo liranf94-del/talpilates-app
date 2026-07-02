@@ -4,6 +4,7 @@ import type { BookingLocation, ServiceSlug } from '@/lib/types'
 
 export interface CalBooking {
   id: string
+  client_id: string
   date: string
   start_time: string
   location_mode: BookingLocation
@@ -12,7 +13,7 @@ export interface CalBooking {
   status: 'approved' | 'pending' | 'cancelled' | 'completed' | 'no_show'
   cancellation_type: 'free' | 'late' | 'admin' | null
   client: { full_name: string; phone: string } | null
-  service: { name: string; duration_min: number } | null
+  service: { name: string; slug: string; duration_min: number } | null
 }
 
 export interface CalSlot {
@@ -60,8 +61,8 @@ export function useAdminCalendar(weekStart: string) {
       supabase
         .from('bookings')
         .select(
-          'id, date, start_time, location_mode, client_address, notes, status, cancellation_type,' +
-            ' client:profiles(full_name, phone), service:services(name, duration_min)',
+          'id, client_id, date, start_time, location_mode, client_address, notes, status, cancellation_type,' +
+            ' client:profiles(full_name, phone), service:services(name, slug, duration_min)',
         )
         // פעילים + הושלם/אי-הגעה + ביטולים מאוחרים/ע"י-טל (לא מציגים ביטול-חינם)
         .or(

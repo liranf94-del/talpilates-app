@@ -292,7 +292,7 @@ function ClientDetailSheet({
           </Button>
         </div>
 
-        {/* כרטיסיות / יתרת שיעורים */}
+        {/* חבילות / יתרת שיעורים */}
         <ClientPackages clientId={client.id} />
 
         {/* היסטוריית הזמנות */}
