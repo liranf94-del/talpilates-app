@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { memoGet, memoSet } from '@/lib/memo'
 import { addDays } from '@/lib/time'
 import type { BookingLocation, ServiceSlug } from '@/lib/types'
 
@@ -46,7 +47,7 @@ interface CalData {
  * סלוטים פתוחים, וחסימות חופפות. קריאה ישירה — admin רואה הכל דרך RLS.
  */
 export function useAdminCalendar(weekStart: string) {
-  const [data, setData] = useState<CalData | null>(null)
+  const [data, setData] = useState<CalData | null>(() => memoGet(`cal-${weekStart}`))
 
   // מעבר מהיר בין שבועות: תשובה ישנה לא דורסת שבוע חדש
   const request = useRef(0)
@@ -59,7 +60,8 @@ export function useAdminCalendar(weekStart: string) {
         .from('bookings')
         .select(
           'id, client_id, date, start_time, location_mode, client_address, notes, status, cancellation_type,' +
-            ' client:profiles(full_name, phone), service:services(name, slug, duration_min)',
+            ' client:profiles(full_name, phone), service:services(name, slug, duration_min),' +
+            ' usages:punch_card_usages(booking_id)',
         )
         // פעילים + הושלם/אי-הגעה + ביטולים מאוחרים/ע"י-טל (לא מציגים ביטול-חינם)
         .or(
@@ -81,40 +83,37 @@ export function useAdminCalendar(weekStart: string) {
         .lte('start_date', weekEnd)
         .gte('end_date', weekStart),
     ])
-    const bookings = (b.data as unknown as CalBooking[]) ?? []
+    const rows = (b.data as unknown as (CalBooking & { usages?: { booking_id: string }[] })[]) ?? []
+    const bookings: CalBooking[] = rows.map(({ usages: _u, ...bk }) => bk)
 
-    // אילו שיעורים בשבוע נוצלו מכרטיסייה (completed/no_show/late) — לתווית ביומן
-    const terminalIds = bookings
-      .filter(
-        (bk) =>
-          bk.status === 'completed' ||
-          bk.status === 'no_show' ||
-          (bk.status === 'cancelled' && bk.cancellation_type === 'late'),
-      )
-      .map((bk) => bk.id)
-    const deducted = new Set<string>()
-    if (terminalIds.length > 0) {
-      const { data: u } = await supabase
-        .from('punch_card_usages')
-        .select('booking_id')
-        .in('booking_id', terminalIds)
-      for (const row of (u ?? []) as { booking_id: string }[])
-        deducted.add(row.booking_id)
-    }
+    // אילו שיעורים בשבוע נוצלו מכרטיסייה (completed/no_show/late): לתווית ביומן.
+    // מגיע באותה קריאה (embed), בלי סבב נוסף לשרת.
+    const deducted = new Set(
+      rows
+        .filter(
+          (bk) =>
+            (bk.usages?.length ?? 0) > 0 &&
+            (bk.status === 'completed' ||
+              bk.status === 'no_show' ||
+              (bk.status === 'cancelled' && bk.cancellation_type === 'late')),
+        )
+        .map((bk) => bk.id),
+    )
 
     if (mine !== request.current) return
-    setData({
+    setData(memoSet(`cal-${weekStart}`, {
       bookings,
       slots: (s.data as unknown as CalSlot[]) ?? [],
       blocks: (bl.data as unknown as CalBlock[]) ?? [],
       deductedBookingIds: deducted,
-    })
+    }))
   }, [weekStart])
 
   useEffect(() => {
-    setData(null)
+    // שבוע שכבר נטען מוצג מיד; אחרת שלד טעינה
+    setData(memoGet(`cal-${weekStart}`))
     load()
-  }, [load])
+  }, [load, weekStart])
 
   return { data, loading: data === null, reload: load }
 }

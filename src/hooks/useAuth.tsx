@@ -10,6 +10,7 @@ import type { Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { disablePush, pushState } from '@/lib/push'
 import type { Profile } from '@/lib/types'
+import { clearMemo } from '@/lib/memo'
 
 interface AuthState {
   session: Session | null
@@ -26,6 +27,17 @@ const AuthContext = createContext<AuthState | null>(null)
 
 const redirectTo = () => `${window.location.origin}/auth/callback`
 
+// הפרופיל נשמר במכשיר: בפתיחה הבאה האפליקציה עולה מיד, ומתרעננת ברקע
+const PROFILE_KEY = 'tp-profile'
+function cachedProfile(userId: string): Profile | null {
+  try {
+    const p = JSON.parse(localStorage.getItem(PROFILE_KEY) ?? 'null') as Profile | null
+    return p?.id === userId ? p : null
+  } catch {
+    return null
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
@@ -38,29 +50,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .eq('id', userId)
       .maybeSingle()
     setProfile((data as Profile) ?? null)
+    try {
+      if (data) localStorage.setItem(PROFILE_KEY, JSON.stringify(data))
+    } catch {
+      /* אחסון מלא או חסום: פשוט בלי מטמון */
+    }
   }, [])
 
   useEffect(() => {
     let active = true
 
-    supabase.auth.getSession().then(({ data }) => {
-      if (!active) return
-      setSession(data.session)
-      if (data.session?.user) {
-        loadProfile(data.session.user.id).finally(() => setLoading(false))
-      } else {
-        setLoading(false)
-      }
-    })
-
+    // INITIAL_SESSION מגיע מיד עם הסשן השמור; טוענים את הפרופיל פעם אחת בלבד
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      if (!active) return
       setSession(s)
       if (s?.user) {
-        loadProfile(s.user.id)
+        const cached = cachedProfile(s.user.id)
+        if (cached) {
+          setProfile(cached)
+          setLoading(false)
+        }
+        // TOKEN_REFRESHED/USER_UPDATED לא משנים את הפרופיל
+        if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || !cached) {
+          // בלי await בתוך ה-callback (נעילה של supabase-js)
+          setTimeout(() => {
+            void loadProfile(s.user.id).finally(() => active && setLoading(false))
+          }, 0)
+        }
         // בכל פתיחה: מוודאים שהמנוי להתראות קיים ורשום בשרת
         if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN') void pushState().catch(() => {})
       } else {
         setProfile(null)
+        setLoading(false)
       }
     })
 
@@ -93,6 +114,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       new Promise((done) => setTimeout(done, 3000)),
     ])
     await supabase.auth.signOut()
+    localStorage.removeItem(PROFILE_KEY)
+    clearMemo()
     setProfile(null)
   }, [])
 
