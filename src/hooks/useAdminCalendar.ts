@@ -12,7 +12,7 @@ export interface CalBooking {
   client_address: string | null
   notes: string | null
   status: 'approved' | 'pending' | 'cancelled' | 'completed' | 'no_show'
-  cancellation_type: 'free' | 'late' | 'admin' | null
+  cancellation_type: 'free' | 'late' | 'admin' | 'rescheduled' | null
   client: { full_name: string; phone: string } | null
   service: { name: string; slug: string; duration_min: number } | null
 }

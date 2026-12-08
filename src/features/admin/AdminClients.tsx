@@ -324,6 +324,7 @@ function historyLabel(b: ClientBooking): { text: string; danger: boolean } {
   if (b.status === 'completed') return { text: 'הושלם', danger: false }
   if (b.status === 'no_show') return { text: 'אי-הגעה', danger: true }
   if (b.status === 'cancelled') {
+    if (b.cancellation_type === 'rescheduled') return { text: 'הוזז למועד אחר', danger: false }
     if (b.cancellation_type === 'late')
       return { text: 'ביטול מאוחר — חיוב מלא', danger: true }
     if (b.cancellation_type === 'admin')

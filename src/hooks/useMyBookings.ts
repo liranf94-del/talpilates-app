@@ -12,7 +12,7 @@ export interface MyBooking {
   status: BookingStatus
   amount: number
   created_at: string
-  cancellation_type: 'free' | 'late' | 'admin' | null
+  cancellation_type: 'free' | 'late' | 'admin' | 'rescheduled' | null
   cancellation_fee_amount: number | null
   service: { slug: ServiceSlug; name: string; duration_min: number } | null
 }

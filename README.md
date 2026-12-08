@@ -69,6 +69,14 @@ PWA להזמנת שיעורי פילאטיס פרטיים אצל טל הראל. 
 4. ב-SQL Editor: `select vault.create_secret('<CRON_SECRET>', 'cron_secret');` ואז `0020_notifications.sql`.
 5. ב-Cloudflare Pages: משתנה `VITE_VAPID_PUBLIC_KEY` (אותו מפתח ציבורי) ובנייה מחדש. בלעדיו כרטיס ההתראות מוסתר.
 
+## v3 — שלב 7 (החלפת מועד ורשימת המתנה)
+
+- **החלפת מועד** מהבית ומ"השיעורים שלי": אותו שירות ומיקום, בלי חיוב. פחות מ-24 שעות לשיעור מאושר חסום. מייל לטל ולמתאמנת ו-Push לטל. שיעור קבוע שהוזז לא נוצר מחדש באותו שבוע.
+- **"עדכנו אותי אם מתפנה"** משלב בחירת המועד: טווח ימים ושעות, עד 5 בקשות. `waitlist-notify` רצה כל 5 דקות (07:00–22:00) ומודיעה לפי סדר ההרשמה, גם על מועדים חדשים. הבקשה נסגרת כשמזמינים מועד מתאים.
+
+**פריסה נדרשת, לפי הסדר:** להריץ את `supabase/migrations/0021_reschedule_waitlist.sql`, ואז
+`supabase functions deploy reschedule-booking` ו-`supabase functions deploy waitlist-notify --no-verify-jwt`. רק אחר כך למזג.
+
 ## סטאק
 
 - **Frontend/PWA:** Vite + React 19 + TypeScript + Tailwind v4 + `vite-plugin-pwa`

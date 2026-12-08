@@ -5,6 +5,7 @@ import { PushPrompt } from '@/components/PushPrompt'
 import { Button, LessonPass, PunchCard, Skeleton, SlotChip } from '@/components/ui'
 import { ArrivalSheet } from '@/features/client/ArrivalSheet'
 import { CancelSheet } from '@/features/client/CancelSheet'
+import { RescheduleSheet } from '@/features/client/RescheduleSheet'
 import { useActiveAnnouncements } from '@/hooks/useAnnouncements'
 import { useAuth } from '@/hooks/useAuth'
 import { useAvailability } from '@/hooks/useAvailability'
@@ -16,7 +17,6 @@ import { bookingLink } from '@/lib/bookingLink'
 import { downloadLessonICS } from '@/lib/calendar'
 import { freeCancelLabel, lessonStartMs } from '@/lib/cancellation'
 import { normalizeILPhone, waHref } from '@/lib/contact'
-import { formatDateLong } from '@/lib/format'
 import { freezeText, openFreeze } from '@/lib/packages'
 import { dayMonth, israelTimeMs, weekdayShort } from '@/lib/time'
 import { LOCATION_LABELS } from '@/lib/types'
@@ -41,6 +41,7 @@ export function HomeScreen() {
   const [openNote, setOpenNote] = useState<string | null>(null)
   const [cancelling, setCancelling] = useState<MyBooking | null>(null)
   const [arrival, setArrival] = useState(false)
+  const [moving, setMoving] = useState<MyBooking | null>(null)
 
   const byTime = [...(bookings ?? [])].sort((a, b) => lessonStartMs(a) - lessonStartMs(b))
   const next = byTime.find((b) => b.status === 'approved' && lessonStartMs(b) > Date.now())
@@ -108,20 +109,7 @@ export function HomeScreen() {
               }
               place={LOCATION_LABELS[next.location_mode] ?? ''}
               freeCancelUntil={freeCancelLabel(next)}
-              // החלפת מועד אמיתית מגיעה בשלב 7; בינתיים הודעה לטל
-              onReschedule={
-                talPhone
-                  ? () =>
-                      window.open(
-                        waHref(
-                          talPhone,
-                          `היי טל, אשמח להחליף את מועד השיעור ב${formatDateLong(next.date)} בשעה ${next.start_time.slice(0, 5)}`,
-                        ),
-                        '_blank',
-                        'noopener',
-                      )
-                  : undefined
-              }
+              onReschedule={() => setMoving(next)}
               onCancel={() => setCancelling(next)}
             />
             <div className="flex gap-2">
@@ -213,6 +201,9 @@ export function HomeScreen() {
 
       {cancelling && (
         <CancelSheet booking={cancelling} onDone={reload} onClose={() => setCancelling(null)} />
+      )}
+      {moving && (
+        <RescheduleSheet booking={moving} onDone={reload} onClose={() => setMoving(null)} />
       )}
       {arrival && next && (
         <ArrivalSheet location={next.location_mode} onClose={() => setArrival(false)} />

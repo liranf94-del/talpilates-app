@@ -8,7 +8,7 @@ export interface ClientBooking {
   date: string
   start_time: string
   status: BookingStatus
-  cancellation_type: 'free' | 'late' | 'admin' | null
+  cancellation_type: 'free' | 'late' | 'admin' | 'rescheduled' | null
   service: { name: string; duration_min: number } | null
 }
 
