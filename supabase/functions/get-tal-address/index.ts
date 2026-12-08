@@ -56,7 +56,7 @@ Deno.serve(async (req: Request) => {
     .in('location_mode', ['tal_oranit', 'tal_kfar_yona'])
 
   const locs = new Set((bks ?? []).map((b) => b.location_mode))
-  if (locs.size === 0) return json({ addresses: {} }, 200)
+  if (locs.size === 0) return json({ addresses: {}, directions: {} }, 200)
 
   const { data: priv } = await admin
     .from('settings')
@@ -66,6 +66,8 @@ Deno.serve(async (req: Request) => {
   const v = (priv?.value ?? {}) as {
     oranit_address?: string
     kfar_yona_address?: string
+    oranit_directions?: string
+    kfar_yona_directions?: string
   }
 
   const addresses: Record<string, string> = {}
@@ -76,5 +78,13 @@ Deno.serve(async (req: Request) => {
     addresses.tal_kfar_yona = v.kfar_yona_address
   }
 
-  return json({ addresses }, 200)
+  const directions: Record<string, string> = {}
+  if (locs.has('tal_oranit') && v.oranit_directions) {
+    directions.tal_oranit = v.oranit_directions
+  }
+  if (locs.has('tal_kfar_yona') && v.kfar_yona_directions) {
+    directions.tal_kfar_yona = v.kfar_yona_directions
+  }
+
+  return json({ addresses, directions }, 200)
 })

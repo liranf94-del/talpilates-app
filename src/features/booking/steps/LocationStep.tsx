@@ -9,6 +9,8 @@ interface LocationStepProps {
   serviceAreas: string[]
   onChoose: (location: BookingLocation) => void
   onAddressChange: (address: string) => void
+  arrival?: string
+  onArrivalChange: (arrival: string) => void
   onNext: () => void
 }
 
@@ -18,6 +20,8 @@ export function LocationStep({
   serviceAreas,
   onChoose,
   onAddressChange,
+  arrival,
+  onArrivalChange,
   onNext,
 }: LocationStepProps) {
   const isHome = location === 'client_home'
@@ -68,6 +72,13 @@ export function LocationStep({
             }
             error={outOfArea ? 'ייתכן שהאזור מחוץ לטווח — טל תבדוק ותאשר' : undefined}
             autoComplete="street-address"
+          />
+          <Input
+            label="פרטי הגעה (לא חובה)"
+            placeholder="קוד כניסה, קומה, חניה"
+            maxLength={200}
+            value={arrival ?? ''}
+            onChange={(e) => onArrivalChange(e.target.value)}
           />
           <Button
             fullWidth

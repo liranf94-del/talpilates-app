@@ -11,6 +11,7 @@
 //               fee 0; אם השיעור עתידי והסלוט booked → משוחרר ל-open. מייל ללקוחה.
 // ============================================================================
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { israelTimeMs } from '../_shared/time.ts'
 import { sendBookingCancelledByAdminToClient } from '../_shared/notify.ts'
 import { recordLessonUsage } from '../_shared/balance.ts'
 import { ensureBookingPayment } from '../_shared/payments.ts'
@@ -124,9 +125,7 @@ Deno.serve(async (req: Request) => {
 
   // ביטול ע"י טל: שחרור הסלוט אם השיעור עתידי והיה booked
   if (action === 'admin_cancel' && booking.availability_id) {
-    const startMs = new Date(
-      `${booking.date}T${booking.start_time}+03:00`,
-    ).getTime()
+    const startMs = israelTimeMs(booking.date, booking.start_time)
     if (startMs > Date.now()) {
       await admin
         .from('availability')
