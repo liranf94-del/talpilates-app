@@ -1,3 +1,4 @@
+import { IconBack, IconForward } from '@/components/icons'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
@@ -146,7 +147,7 @@ export function AdminCalendar() {
             </button>
           )}
           <button type="button" className={nav} aria-label="שבוע קודם" onClick={() => setSelected(addDays(selected, -7))}>
-            ›
+            <IconBack size={18} />
           </button>
           <button
             type="button"
@@ -156,7 +157,7 @@ export function AdminCalendar() {
             היום
           </button>
           <button type="button" className={nav} aria-label="שבוע הבא" onClick={() => setSelected(addDays(selected, 7))}>
-            ‹
+            <IconForward size={18} />
           </button>
         </div>
 

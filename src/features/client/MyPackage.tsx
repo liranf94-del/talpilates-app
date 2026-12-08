@@ -1,3 +1,4 @@
+import { IconForward } from '@/components/icons'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
@@ -402,7 +403,7 @@ function PlanRow({
           <div className="text-[10px] text-muted">לחודש</div>
         )}
         <span aria-hidden className="text-muted">
-          ‹
+          <IconForward size={16} />
         </span>
       </div>
     </button>

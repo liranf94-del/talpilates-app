@@ -1,3 +1,4 @@
+import { IconBack, IconForward } from '@/components/icons'
 import { useMemo, useState } from 'react'
 import { cn } from '@/lib/cn'
 
@@ -88,7 +89,7 @@ export function Calendar({
           aria-label="חודש קודם"
           className="grid h-10 w-10 place-items-center rounded-full text-ink disabled:opacity-30 hover:bg-surface"
         >
-          ›
+          <IconBack size={18} />
         </button>
         <div className="font-bold text-ink">
           {MONTHS[view.getMonth()]} {view.getFullYear()}
@@ -99,7 +100,7 @@ export function Calendar({
           aria-label="חודש הבא"
           className="grid h-10 w-10 place-items-center rounded-full text-ink hover:bg-surface"
         >
-          ‹
+          <IconForward size={18} />
         </button>
       </div>
 

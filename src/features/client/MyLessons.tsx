@@ -1,3 +1,4 @@
+import { IconForward } from '@/components/icons'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
@@ -243,8 +244,9 @@ function LessonCard({
           <div className="mt-2 text-xs text-muted">בוטל ללא חיוב</div>
         ))}
 
-      <div className="mt-2 text-xs font-medium text-accent">
-        לפרטי השיעור ‹
+      <div className="mt-2 flex items-center gap-0.5 text-xs font-medium text-accent">
+        לפרטי השיעור
+        <IconForward size={14} />
       </div>
     </Card>
   )
