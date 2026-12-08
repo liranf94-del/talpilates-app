@@ -1,8 +1,8 @@
 import { Fragment, useState } from 'react'
+import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
 import {
-  AttentionBar,
   Button,
   Card,
   HeroCard,
@@ -10,7 +10,6 @@ import {
   Sheet,
   Skeleton,
   useToast,
-  StatCard,
   TodoItem,
   TravelRow,
 } from '@/components/ui'
@@ -278,8 +277,7 @@ export function AdminDashboard() {
           </h1>
           <p className="text-[13px] text-muted">
             {formatDateLong(israelToday())}
-            {data &&
-              ` · ${data.today.length === 1 ? 'שיעור אחד היום' : `${data.today.length} שיעורים היום`}`}
+            {data && ` · ${todaySummary(data)}`}
           </p>
         </header>
 
@@ -302,55 +300,52 @@ export function AdminDashboard() {
           )
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3 lg:gap-3.5">
-              <div className="col-span-2 *:h-full lg:col-span-1">
+            <div className="grid gap-3 lg:grid-cols-3 lg:gap-3.5">
+              <div className="*:h-full lg:col-span-2">
                 <NextLesson data={data} onMark={setMarking} />
               </div>
-              <StatCard
-                title="חובות"
-                onClick={() => navigate('/admin/payments')}
-                stats={[
-                  {
-                    value: formatPrice(data.charges.total),
-                    label: data.charges.clients === 1 ? 'לקוחה אחת' : `${data.charges.clients} לקוחות`,
-                  },
-                ]}
-              />
-              <StatCard
-                title="עומדים להסתיים"
-                onClick={() => navigate('/admin/packages')}
-                stats={[
-                  {
-                    value: data.ending.length,
-                    label: (
-                      <>
-                        כרטיסיות
-                        {data.expiredWithBalance > 0 && (
-                          <span className="text-warn"> · {data.expiredWithBalance} פג תוקף</span>
-                        )}
-                      </>
-                    ),
-                  },
-                ]}
-              />
-            </div>
-
-            {todos.length > 0 && (
-              <div className="lg:hidden">
-                <AttentionBar
-                  count={todos.length}
-                  items={todos.slice(0, 2).map((t) => t.short)}
-                  onClick={() => setSheet('todo')}
+              <div className="grid grid-cols-3 gap-2 lg:grid-cols-1">
+                <Figure
+                  value={formatPrice(data.income)}
+                  label="נכנס החודש"
+                  onClick={() => navigate('/admin/report')}
+                />
+                <Figure
+                  value={formatPrice(data.charges.total)}
+                  label="חובות"
+                  warn={data.charges.total > 0}
+                  onClick={() => navigate('/admin/payments')}
+                />
+                <Figure
+                  value={<span dir="ltr">{data.occupancy.taken}/{data.occupancy.total}</span>}
+                  label="תפוס השבוע"
+                  onClick={() => navigate('/admin/calendar')}
                 />
               </div>
-            )}
+            </div>
 
-            <div className="grid gap-3.5 lg:grid-cols-3 lg:items-start">
-              <TodayLessons data={data} onMark={setMarking} />
-              <Card title="לטיפול" className="hidden lg:block">
-                {todos.length ? todoRows : <p className="text-sm text-muted">הכול מטופל.</p>}
+            <div className="grid gap-3 lg:grid-cols-3 lg:items-start lg:gap-3.5">
+              <Card title={todos.length ? `לטיפול (${todos.length})` : 'לטיפול'} className="lg:order-2">
+                {todos.length === 0 && <p className="text-sm text-muted">הכול מטופל.</p>}
+                <div className="lg:hidden">
+                  {todoRows.slice(0, 3)}
+                  {todos.length > 3 && (
+                    <button
+                      type="button"
+                      onClick={() => setSheet('todo')}
+                      className="flex min-h-[42px] w-full items-center justify-between border-t border-line text-sm text-muted"
+                    >
+                      <span>עוד {todos.length - 3}</span>
+                      <span aria-hidden>‹</span>
+                    </button>
+                  )}
+                </div>
+                <div className="hidden lg:block">{todoRows}</div>
               </Card>
-              <div className="hidden lg:block">
+              <div className="lg:order-1">
+                <TodayLessons data={data} onMark={setMarking} />
+              </div>
+              <div className="lg:order-3">
                 <Horizon
                   data={data}
                   generating={generating}
@@ -426,6 +421,40 @@ export function AdminDashboard() {
   )
 }
 
+function todaySummary(d: DashboardData): string {
+  const total = d.today.length
+  if (!total) return 'אין שיעורים היום'
+  const left = d.today.filter((l) => l.status === 'approved' && lessonEnd(l) > d.now).length
+  const all = total === 1 ? 'שיעור אחד היום' : `${total} שיעורים היום`
+  return left && left < total ? `${all}, נשארו ${left}` : all
+}
+
+/** מספר גדול ותווית, לחיץ */
+function Figure({
+  value,
+  label,
+  warn,
+  onClick,
+}: {
+  value: ReactNode
+  label: string
+  warn?: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="min-w-0 rounded-[var(--radius-card)] border border-line bg-card px-2.5 py-3 text-right lg:px-3"
+    >
+      <span className={cn('num block truncate text-[18px] leading-tight lg:text-[26px]', warn && 'text-warn')}>
+        {value}
+      </span>
+      <span className="block text-xs text-muted">{label}</span>
+    </button>
+  )
+}
+
 function NextLesson({ data, onMark }: { data: DashboardData; onMark: (l: DashLesson) => void }) {
   const l = data.next
   if (!l)
@@ -442,7 +471,7 @@ function NextLesson({ data, onMark }: { data: DashboardData; onMark: (l: DashLes
     <HeroCard>
       <div className="flex items-center justify-between gap-2 text-sm font-bold">
         <span>השיעור הבא</span>
-        <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold tabular-nums">
+        <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-black tabular-nums">
           {soon ?? (l.date === israelToday() ? 'היום' : formatDateShort(l.date))}
         </span>
       </div>
@@ -454,6 +483,16 @@ function NextLesson({ data, onMark }: { data: DashboardData; onMark: (l: DashLes
         {l.service?.name} · {PLACE[l.location_mode]} ·{' '}
         {card ? `נשארו ${card.remaining} מתוך ${card.total}` : 'שיעור בודד'}
       </div>
+      {(data.nextInfo.injuries || data.nextInfo.lastNote) && (
+        <div className="mt-2.5 space-y-0.5 border-t border-white/15 pt-2 text-xs leading-relaxed">
+          {data.nextInfo.injuries && (
+            <p className="line-clamp-2">לשים לב: {data.nextInfo.injuries}</p>
+          )}
+          {data.nextInfo.lastNote && (
+            <p className="line-clamp-2 text-white/70">בפעם הקודמת: {data.nextInfo.lastNote}</p>
+          )}
+        </div>
+      )}
       <div className="mt-3 flex gap-2">
         <button
           type="button"
@@ -470,6 +509,16 @@ function NextLesson({ data, onMark }: { data: DashboardData; onMark: (l: DashLes
             className="grid h-[42px] place-items-center rounded-[var(--radius-btn)] border border-white/25 px-4 text-sm"
           >
             וואטסאפ
+          </a>
+        )}
+        {l.location_mode === 'client_home' && l.client_address && (
+          <a
+            href={`https://waze.com/ul?q=${encodeURIComponent(l.client_address)}&navigate=yes`}
+            target="_blank"
+            rel="noreferrer"
+            className="grid h-[42px] place-items-center rounded-[var(--radius-btn)] border border-white/25 px-4 text-sm"
+          >
+            ניווט
           </a>
         )}
       </div>
@@ -541,6 +590,19 @@ function TodayLessons({ data, onMark }: { data: DashboardData; onMark: (l: DashL
           </Fragment>
         )
       })}
+      {data.tomorrow.length > 0 && (
+        <button
+          type="button"
+          onClick={() => navigate('/admin/calendar')}
+          className="flex min-h-[42px] w-full items-center justify-between border-t border-line text-right text-sm text-muted"
+        >
+          <span>
+            מחר: {data.tomorrow.length === 1 ? 'שיעור אחד, ב־' : `${data.tomorrow.length} שיעורים, ראשון ב־`}
+            {formatTime(data.tomorrow[0].start_time)}
+          </span>
+          <span aria-hidden>‹</span>
+        </button>
+      )}
     </Card>
   )
 }
@@ -562,7 +624,9 @@ function Horizon({
       <div className={cn('num text-[34px]', !data.openUntil && 'text-warn')}>
         {data.openUntil ? dayMonth(data.openUntil) : 'אין'}
       </div>
-      <div className="text-xs text-muted">מועדים פנויים ב־7 הימים הקרובים</div>
+      <div className="text-xs text-muted">
+        {data.occupancy.total - data.occupancy.taken} פנויים ב־7 הימים הקרובים
+      </div>
       <div
         role="img"
         aria-label={`מועדים פנויים לפי יום: ${data.week.map((d) => d.open).join(', ')}`}
@@ -572,7 +636,7 @@ function Horizon({
           <i
             key={d.date}
             title={String(d.open)}
-            className={cn('rounded-t-md', d.open === max ? 'bg-accent' : 'bg-line')}
+            className={cn('rounded-t-md', d.open ? 'bg-black' : 'bg-line')}
             style={{ height: `${Math.max(4, (d.open / max) * 100)}%` }}
           />
         ))}

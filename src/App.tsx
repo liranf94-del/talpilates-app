@@ -1,4 +1,5 @@
 import { Routes, Route, Navigate, useLocation, useSearchParams } from 'react-router-dom'
+import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { useAuth } from '@/hooks/useAuth'
 import { LoginScreen } from '@/features/auth/LoginScreen'
@@ -30,6 +31,10 @@ export default function App() {
 
   const { pathname, search } = useLocation()
   const [params] = useSearchParams()
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('admin-theme', isAdmin)
+  }, [isAdmin])
 
   if (loading) return <AppSplash />
 
