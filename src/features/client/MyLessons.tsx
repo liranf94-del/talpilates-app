@@ -2,13 +2,7 @@ import { IconForward } from '@/components/icons'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
-import {
-  BookingCardSkeleton,
-  Button,
-  Card,
-  EmptyState,
-  Sheet,
-} from '@/components/ui'
+import { BookingCardSkeleton, Button, EmptyState, Sheet } from '@/components/ui'
 import { supabase } from '@/lib/supabase'
 import { lessonStartMs } from '@/lib/cancellation'
 import { ArrivalSheet } from './ArrivalSheet'
@@ -23,6 +17,7 @@ import { normalizeILPhone, waHref } from '@/lib/contact'
 import { downloadLessonICS, googleCalendarUrl } from '@/lib/calendar'
 import { formatDateLong, formatPrice, formatTimeRange } from '@/lib/format'
 import { LOCATION_LABELS } from '@/lib/types'
+import { weekdayShort } from '@/lib/time'
 import { cn } from '@/lib/cn'
 
 /** מפת כתובות מאושרות לפי location_mode (מגיעה מ-Edge Function get-tal-address). */
@@ -53,6 +48,7 @@ export function MyLessons() {
   const [detail, setDetail] = useState<MyBooking | null>(null)
   const [cancelTarget, setCancelTarget] = useState<MyBooking | null>(null)
   const [moveTarget, setMoveTarget] = useState<MyBooking | null>(null)
+  const [showAll, setShowAll] = useState<Record<string, boolean>>({})
   const business = useSetting<{ phone?: string }>('business')
   const talPhone = normalizeILPhone(business?.phone)
 
@@ -91,6 +87,11 @@ export function MyLessons() {
         past.push(b)
       else closed.push(b) // declined | expired | cancelled
     }
+    // השרת מחזיר מהחדש לישן; קרובים ובקשות: מהקרוב לרחוק
+    const soonFirst = (a: MyBooking, b: MyBooking) => lessonStartMs(a) - lessonStartMs(b)
+    approved.sort(soonFirst)
+    pending.sort(soonFirst)
+    past.sort((a, b) => lessonStartMs(b) - lessonStartMs(a))
     // שיעורים קרובים הם הלב; "בקשות מיוחדות" (pending, כמו שיקומי) רק אם קיימות.
     return [
       { key: 'approved', title: 'שיעורים קרובים', items: approved },
@@ -132,23 +133,38 @@ export function MyLessons() {
 
         <WaitlistList />
 
-        {groups.map((group) => (
-          <section key={group.key} className="mt-7">
-            <h2 className="mb-2 text-sm font-semibold text-ink/70">
-              {group.title}
-            </h2>
-            <div className="space-y-3">
-              {group.items.map((b) => (
-                <LessonCard
-                  key={b.id}
-                  booking={b}
-                  addresses={addresses}
-                  onOpen={() => setDetail(b)}
-                />
-              ))}
-            </div>
-          </section>
-        ))}
+        {groups.map((group) => {
+          const long = group.key === 'past' || group.key === 'closed'
+          const open = showAll[group.key]
+          const items = long && !open ? group.items.slice(0, HISTORY_SHOWN) : group.items
+          return (
+            <section key={group.key} className="mt-7">
+              <h2 className="mb-2 text-sm font-semibold text-ink/70">
+                {group.title}
+                {group.items.length > 1 && <span className="font-normal text-muted"> ({group.items.length})</span>}
+              </h2>
+              <div className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-card">
+                {items.map((b) => (
+                  <LessonRow
+                    key={b.id}
+                    booking={b}
+                    showStatus={group.key !== 'approved'}
+                    onOpen={() => setDetail(b)}
+                  />
+                ))}
+                {long && group.items.length > HISTORY_SHOWN && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAll((s) => ({ ...s, [group.key]: !open }))}
+                    className="w-full border-t border-line py-3 text-sm font-semibold text-accent"
+                  >
+                    {open ? 'הצגת פחות' : `הצגת כל ${group.items.length}`}
+                  </button>
+                )}
+              </div>
+            </section>
+          )
+        })}
       </div>
 
       {detail && (
@@ -187,68 +203,68 @@ export function MyLessons() {
   )
 }
 
-function LessonCard({
+const HISTORY_SHOWN = 5
+const MONTH_SHORT = ['ינו׳', 'פבר׳', 'מרץ', 'אפר׳', 'מאי', 'יוני', 'יולי', 'אוג׳', 'ספט׳', 'אוק׳', 'נוב׳', 'דצמ׳']
+
+/** שורת שיעור: בלוק תאריך, שעה ומקום, וסטטוס כשהוא לא מובן מאליו. */
+function LessonRow({
   booking,
-  addresses,
+  showStatus,
   onOpen,
 }: {
   booking: MyBooking
-  addresses: AddressMap
+  showStatus: boolean
   onOpen: () => void
 }) {
-  const badge = STATUS_BADGE[booking.status] ?? {
-    label: booking.status,
-    className: 'bg-bg text-muted',
-  }
-  const time = formatTimeRange(
-    booking.start_time,
-    booking.service?.duration_min ?? 50,
-  )
-  const locationText = resolveLocation(booking, addresses)
+  const badge = STATUS_BADGE[booking.status] ?? { label: booking.status, className: 'bg-bg text-muted' }
+  const time = formatTimeRange(booking.start_time, booking.service?.duration_min ?? 50)
+  const place = LOCATION_LABELS[booking.location_mode] ?? ''
+  const faded = ['cancelled', 'declined', 'expired', 'no_show'].includes(booking.status)
+  const note =
+    booking.status === 'cancelled'
+      ? booking.cancellation_type === 'late'
+        ? 'ביטול מאוחר, מחויב'
+        : booking.cancellation_type === 'admin'
+          ? 'בוטל על ידי טל'
+          : 'בוטל ללא חיוב'
+      : null
 
   return (
-    <Card
-      interactive
+    <button
+      type="button"
       onClick={onOpen}
-      className="border border-line text-right"
+      className="flex w-full items-center gap-3 border-t border-line px-4 py-3 text-start first:border-t-0 active:bg-surface"
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="font-bold text-ink">
-          {booking.service?.name ?? 'שיעור'}
+      <div
+        className={cn(
+          'grid w-12 shrink-0 place-items-center rounded-xl py-1.5 leading-tight',
+          faded ? 'bg-bg text-muted' : 'bg-accent-soft text-accent',
+        )}
+      >
+        <span className="text-[11px] font-semibold">{weekdayShort(booking.date)}</span>
+        <span className="text-lg font-extrabold tabular-nums">{Number(booking.date.slice(8, 10))}</span>
+        <span className="text-[11px]">{MONTH_SHORT[Number(booking.date.slice(5, 7)) - 1]}</span>
+      </div>
+      <div className="min-w-0 flex-1">
+        <div dir="ltr" className={cn('text-end font-bold tabular-nums', faded ? 'text-muted' : 'text-ink')}>
+          {time}
         </div>
-        <span
-          className={cn(
-            'shrink-0 rounded-full px-2.5 py-1 text-xs font-medium',
-            badge.className,
-          )}
-        >
-          {badge.label}
-        </span>
-      </div>
-
-      <div className="mt-1 text-sm text-ink">{formatDateLong(booking.date)}</div>
-      <div className="text-sm text-accent">{time}</div>
-      {locationText && (
-        <div className="mt-1 text-sm text-muted">{locationText}</div>
-      )}
-
-      {/* פירוט ביטול — בעדינות גם על הכרטיס */}
-      {booking.status === 'cancelled' &&
-        (booking.cancellation_type === 'late' ? (
-          <div className="mt-2 rounded-xl bg-danger/10 px-3 py-2 text-xs font-medium text-danger">
-            ביטול מאוחר — לפי המדיניות, השיעור מחויב במלואו
+        <div className="truncate text-sm text-muted">
+          {[booking.service?.name, place].filter(Boolean).join(', ')}
+        </div>
+        {note && (
+          <div className={cn('text-xs', booking.cancellation_type === 'late' ? 'font-semibold text-danger' : 'text-muted')}>
+            {note}
           </div>
-        ) : booking.cancellation_type === 'admin' ? (
-          <div className="mt-2 text-xs text-muted">השיעור בוטל על ידי טל</div>
-        ) : (
-          <div className="mt-2 text-xs text-muted">בוטל ללא חיוב</div>
-        ))}
-
-      <div className="mt-2 flex items-center gap-0.5 text-xs font-medium text-accent">
-        לפרטי השיעור
-        <IconForward size={14} />
+        )}
       </div>
-    </Card>
+      {showStatus && !note && !(booking.status === 'approved' && lessonStartMs(booking) <= Date.now()) && (
+        <span className={cn('shrink-0 rounded-full px-2.5 py-1 text-xs font-medium', badge.className)}>{badge.label}</span>
+      )}
+      <span className="shrink-0 text-muted">
+        <IconForward size={16} />
+      </span>
+    </button>
   )
 }
 
@@ -327,57 +343,60 @@ function LessonDetailSheet({
           {badge.label}
         </span>
 
-        <div className="mt-3 space-y-2.5">
-          <DetailRow icon="📅" text={formatDateLong(booking.date)} />
-          <DetailRow icon="🕐" text={time} />
-          {locationText && <DetailRow icon="📍" text={locationText} />}
-          <DetailRow icon="💰" text={formatPrice(booking.amount)} />
-          {deducted && (
-            <DetailRow icon="🎟️" text="השיעור נוכה מהחבילה שלך" />
-          )}
-          {payment && payment.status === 'paid' && (
-            <DetailRow icon="✅" text="שולם" />
-          )}
-          {payment && payment.status === 'pending' && (
-            <DetailRow icon="💳" text="לתשלום מול טל" />
-          )}
+        <dl className="mt-3 overflow-hidden rounded-2xl border border-line">
+          <DetailRow label="מתי" text={`${formatDateLong(booking.date)}, ${time}`} />
+          {locationText && <DetailRow label="איפה" text={locationText} />}
+          <DetailRow
+            label="מחיר"
+            text={
+              deducted
+                ? 'נוכה מהחבילה'
+                : `${formatPrice(booking.amount)}${payment?.status === 'paid' ? ', שולם' : payment?.status === 'pending' ? ', לתשלום מול טל' : ''}`
+            }
+          />
           {booking.status === 'cancelled' &&
             booking.cancellation_type === 'late' &&
             booking.cancellation_fee_amount != null && (
               <DetailRow
-                icon="⚠️"
-                text={`ביטול מאוחר — חיוב של ${formatPrice(booking.cancellation_fee_amount)}`}
+                label="ביטול"
+                text={`ביטול מאוחר, חיוב של ${formatPrice(booking.cancellation_fee_amount)}`}
                 danger
               />
             )}
-          {booking.notes && <DetailRow icon="📝" text={`הערה: ${booking.notes}`} />}
-        </div>
+          {booking.notes && <DetailRow label="הערה" text={booking.notes} />}
+        </dl>
 
-        {upcomingApproved && booking.location_mode !== 'client_home' && (
-          <Button variant="secondary" fullWidth className="mt-4" onClick={() => setArrival(true)}>
-            ניווט והוראות הגעה
-          </Button>
+        {isCancellable(booking) && (
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <Button variant="secondary" onClick={onReschedule}>
+              החלפת מועד
+            </Button>
+            <button
+              type="button"
+              onClick={onCancel}
+              className="rounded-full border border-danger/30 bg-bg py-2.5 text-sm font-semibold text-danger active:scale-[0.98]"
+            >
+              ביטול שיעור
+            </button>
+          </div>
         )}
+
         {arrival && (
           <ArrivalSheet location={booking.location_mode} onClose={() => setArrival(false)} />
         )}
 
-        {/* הוספה ליומן — רק לשיעור מאושר שעוד לא התקיים */}
         {upcomingApproved && (
-          <div className="mt-4 flex gap-2">
-            <button
-              onClick={() => downloadLessonICS(calendarEvent)}
-              className="flex-1 rounded-full border border-accent/30 bg-bg px-4 py-2.5 text-center text-sm font-semibold text-accent transition-transform active:scale-[0.98]"
-            >
-              📅 הוספה ליומן
+          <div className="mt-3 flex gap-2">
+            {booking.location_mode !== 'client_home' && (
+              <button type="button" onClick={() => setArrival(true)} className={SMALL_ACTION}>
+                ניווט והגעה
+              </button>
+            )}
+            <button type="button" onClick={() => downloadLessonICS(calendarEvent)} className={SMALL_ACTION}>
+              הוספה ליומן
             </button>
-            <a
-              href={googleCalendarUrl(calendarEvent)}
-              target="_blank"
-              rel="noreferrer"
-              className="flex-1 rounded-full border border-accent/30 bg-bg px-4 py-2.5 text-center text-sm font-semibold text-accent transition-transform active:scale-[0.98]"
-            >
-              Google Calendar
+            <a href={googleCalendarUrl(calendarEvent)} target="_blank" rel="noreferrer" className={SMALL_ACTION}>
+              Google
             </a>
           </div>
         )}
@@ -402,26 +421,8 @@ function LessonDetailSheet({
           </div>
         )}
 
-        {isCancellable(booking) && (
-          <Button variant="secondary" fullWidth className="mt-4" onClick={onReschedule}>
-            החלפת מועד
-          </Button>
-        )}
-
-        {isCancellable(booking) ? (
-          <button
-            onClick={onCancel}
-            className="mt-4 w-full rounded-full border border-danger/30 bg-bg py-2.5 text-sm font-semibold text-danger transition-transform active:scale-[0.98]"
-          >
-            ביטול שיעור
-          </button>
-        ) : (
-          // שיעור מאושר/ממתין שכבר התחיל — מסבירים למה אין ביטול במקום להעלים
-          (booking.status === 'approved' || booking.status === 'pending') && (
-            <p className="mt-4 text-center text-xs text-muted">
-              השיעור כבר התקיים — לא ניתן לבטל אותו.
-            </p>
-          )
+        {!isCancellable(booking) && (booking.status === 'approved' || booking.status === 'pending') && (
+          <p className="mt-4 text-center text-xs text-muted">השיעור כבר התקיים, אי אפשר לבטל אותו.</p>
         )}
 
         {talPhone && (
@@ -434,14 +435,13 @@ function LessonDetailSheet({
             rel="noreferrer"
             className="mt-3 block w-full rounded-2xl bg-accent-soft/70 px-4 py-3 text-center text-sm font-medium text-ink"
           >
-            💬 יש שאלה על השיעור? לכתוב לטל
+            יש שאלה על השיעור? לכתוב לטל בוואטסאפ
           </a>
         )}
 
         {upcomingApproved && (
           <p className="mt-4 text-center text-xs text-muted">
-            מדיניות ביטולים: עד 24 שעות לפני השיעור — ללא חיוב. פחות מזה —
-            חיוב מלא.
+            ביטול עד 24 שעות לפני השיעור: בלי חיוב. פחות מזה: חיוב מלא.
           </p>
         )}
       </div>
@@ -449,26 +449,14 @@ function LessonDetailSheet({
   )
 }
 
-function DetailRow({
-  icon,
-  text,
-  danger,
-}: {
-  icon: string
-  text: string
-  danger?: boolean
-}) {
+const SMALL_ACTION =
+  'flex-1 rounded-full border border-line bg-bg px-3 py-2.5 text-center text-sm font-semibold text-ink active:scale-[0.98]'
+
+function DetailRow({ label, text, danger }: { label: string; text: string; danger?: boolean }) {
   return (
-    <div
-      className={cn(
-        'flex items-start gap-2.5 text-sm',
-        danger ? 'font-medium text-danger' : 'text-ink',
-      )}
-    >
-      <span aria-hidden className="mt-0.5 text-base leading-none">
-        {icon}
-      </span>
-      <span className="min-w-0">{text}</span>
+    <div className="flex gap-3 border-t border-line px-4 py-2.5 text-sm first:border-t-0">
+      <dt className="w-12 shrink-0 text-muted">{label}</dt>
+      <dd className={cn('min-w-0', danger ? 'font-semibold text-danger' : 'text-ink')}>{text}</dd>
     </div>
   )
 }
