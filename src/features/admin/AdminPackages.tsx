@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
+import { Page, PageHeader } from '@/components/Page'
 import { Button, Card, Sheet, Skeleton, useToast } from '@/components/ui'
 import { useAdminPackagesOverview } from '@/hooks/useAdminPackages'
 import type { OverviewCard } from '@/hooks/useAdminPackages'
@@ -35,15 +36,18 @@ export function AdminPackages() {
 
   return (
     <AppShell>
-      <div className="mx-auto w-full max-w-md px-5 py-6">
-        <div className="flex items-center justify-between gap-3">
-          <h1 className="text-2xl font-extrabold text-ink">חבילות</h1>
-          <Button size="sm" onClick={() => setAssigning(true)}>
-            הקצאת חבילה
-          </Button>
-        </div>
+      <Page>
+        <PageHeader
+          title="חבילות"
+          subtitle="כרטיסיות ומנויים של הלקוחות"
+          action={
+            <Button size="sm" onClick={() => setAssigning(true)}>
+              הקצאת חבילה
+            </Button>
+          }
+        />
 
-        <div role="tablist" className="mt-4 grid grid-cols-3 gap-1 rounded-full border border-line bg-card p-1">
+        <div role="tablist" className="grid grid-cols-3 lg:max-w-md gap-1 rounded-full border border-line bg-card p-1">
           {TABS.map((t) => (
             <button
               key={t.key}
@@ -71,7 +75,7 @@ export function AdminPackages() {
               }}
             />
           ) : (
-            <div className="space-y-3">
+            <div className="grid gap-3 lg:grid-cols-2">
               {loading && [0, 1, 2].map((i) => <Skeleton key={i} className="h-16" />)}
               {failed && <p className="text-sm text-danger">לא הצלחנו לטעון את החבילות.</p>}
               {!loading && !failed && list.length === 0 && (
@@ -116,7 +120,7 @@ export function AdminPackages() {
             </div>
           )}
         </div>
-      </div>
+      </Page>
 
       {selected && (
         <Sheet open onClose={() => setSelected(null)} title={selected.client?.full_name ?? 'לקוחה'}>

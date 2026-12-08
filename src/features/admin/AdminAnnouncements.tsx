@@ -1,6 +1,7 @@
 import { israelToday } from '@/lib/time'
 import { useState } from 'react'
 import { AppShell } from '@/components/AppShell'
+import { Page, PageHeader } from '@/components/Page'
 import { Button, EmptyState, Input, Sheet, Skeleton, useToast } from '@/components/ui'
 import { useAdminAnnouncements } from '@/hooks/useAnnouncements'
 import { useAuth } from '@/hooks/useAuth'
@@ -34,23 +35,18 @@ export function AdminAnnouncements() {
 
   return (
     <AppShell>
-      <div className="mx-auto w-full max-w-md px-5 py-8">
-        {/* כותרת מלאה ברוחב — בלי כפתור בצד, כדי לא להתנגש בהמבורגר הקבוע */}
-        <header>
-          <p className="text-sm text-muted">לוח ניהול</p>
-          <h1 className="text-2xl font-extrabold text-ink">הודעות</h1>
-          <p className="mt-1 text-sm text-muted">
-            הודעה פעילה מוצגת ללקוחות בעמוד הבית ובמסך ההודעות, ונעלמת מעצמה
-            בסוף התקופה.
-          </p>
-        </header>
-
-        {/* CTA ברוחב מלא מתחת להסבר; במצב ריק ה-EmptyState כבר מציע את הכפתור */}
-        {(!announcements || announcements.length > 0) && (
-          <Button fullWidth className="mt-5" onClick={() => setEditing('new')}>
-            + הודעה חדשה
-          </Button>
-        )}
+      <Page>
+        <PageHeader
+          title="הודעות"
+          subtitle="הודעה פעילה מופיעה ללקוחות בעמוד הבית, ונעלמת מעצמה בסוף התקופה."
+          action={
+            announcements && announcements.length > 0 ? (
+              <Button size="sm" onClick={() => setEditing('new')}>
+                + הודעה חדשה
+              </Button>
+            ) : undefined
+          }
+        />
 
         {loading && (
           <div className="mt-6 space-y-3">
@@ -72,7 +68,7 @@ export function AdminAnnouncements() {
           </div>
         )}
 
-        <div className="mt-6 space-y-3">
+        <div className="grid gap-3 lg:grid-cols-2">
           {announcements?.map((a) => {
             const st = statusOf(a, today)
             const meta = STATUS_META[st]
@@ -80,7 +76,7 @@ export function AdminAnnouncements() {
               <div
                 key={a.id}
                 className={cn(
-                  'rounded-2xl border border-line bg-surface p-4',
+                  'rounded-[var(--radius-card)] border border-line bg-card p-4',
                   (st === 'ended' || st === 'archived') && 'opacity-70',
                 )}
               >
@@ -127,7 +123,7 @@ export function AdminAnnouncements() {
             )
           })}
         </div>
-      </div>
+      </Page>
 
       {editing && (
         <EditSheet

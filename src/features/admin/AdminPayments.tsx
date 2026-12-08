@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
+import { Page, PageHeader } from '@/components/Page'
 import { Button, Input, Sheet, Skeleton, useToast } from '@/components/ui'
 import { IconChat, IconForward } from '@/components/icons'
 import { supabase } from '@/lib/supabase'
@@ -102,25 +103,25 @@ export function AdminPayments() {
 
   return (
     <AppShell>
-      <div className="mx-auto w-full max-w-5xl px-4 py-6 lg:px-8 lg:py-8">
-        <header className="flex items-end justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-extrabold">תשלומים</h1>
-            <p className="mt-0.5 text-sm text-muted">ביט, העברה או מזומן. נרשם ידנית, בלי סליקה.</p>
-          </div>
-          <Button size="sm" variant="secondary" className="shrink-0 whitespace-nowrap" onClick={() => setAddingManual(true)}>
-            + חיוב ידני
-          </Button>
-        </header>
+      <Page width="wide">
+        <PageHeader
+          title="תשלומים"
+          subtitle="ביט, העברה או מזומן. נרשם ידנית, בלי סליקה."
+          action={
+            <Button size="sm" variant="secondary" className="whitespace-nowrap" onClick={() => setAddingManual(true)}>
+              + חיוב ידני
+            </Button>
+          }
+        />
 
         {loading ? (
-          <div className="mt-6 space-y-3">
+          <div className="space-y-3">
             <Skeleton className="h-12" />
             <Skeleton className="h-24" />
             <Skeleton className="h-48" />
           </div>
         ) : (
-          <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
             <div className="space-y-3 lg:col-start-1 lg:row-start-1">
               <PeriodPicker
                 value={view === 'year' ? `y${period}` : period}
@@ -183,7 +184,7 @@ export function AdminPayments() {
             </div>
           </div>
         )}
-      </div>
+      </Page>
 
       {payTarget && (
         <MarkPaidSheet

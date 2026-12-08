@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
 import { AppShell } from '@/components/AppShell'
-import { Button, Card, Input, Sheet, Skeleton, useToast } from '@/components/ui'
+import { Page, PageHeader } from '@/components/Page'
+import { IconPlus } from '@/components/icons'
+import { AddButton, Panel, Row } from './client/Panel'
+import { Button, Input, Sheet, Skeleton, useToast } from '@/components/ui'
 import { supabase } from '@/lib/supabase'
 import {
   useAvailabilityBlocks,
@@ -118,113 +120,72 @@ export function AvailabilityManager() {
 
   return (
     <AppShell>
-      <div className="mx-auto w-full max-w-md px-5 py-8">
-        <header>
-          <p className="text-sm text-muted">לוח ניהול</p>
-          <h1 className="text-2xl font-extrabold text-ink">זמינות שבועית</h1>
-          <p className="mt-1 text-sm text-muted">
-            הגדרת ימים ושעות שבהם אפשר לקבוע שיעור.
-          </p>
-        </header>
+      <Page width="wide">
+        <PageHeader
+          title="זמינות"
+          subtitle="השעות הקבועות שבהן אפשר לקבוע שיעור. מהן נפתחים מועדים ל-30 הימים הקרובים."
+          action={
+            <Button size="sm" loading={generating} onClick={generate}>
+              פתיחת מועדים
+            </Button>
+          }
+        />
 
-        {/* לוח שבועי — 7 ימים */}
-        <div className="mt-6 space-y-3">
-          {rules.loading
-            ? [0, 1, 2].map((i) => <Skeleton key={i} className="h-28" />)
-            : WEEKDAYS.map((name, weekday) => (
-                <DayCard
-                  key={weekday}
-                  dayName={name}
-                  ranges={rulesByDay[weekday] ?? []}
-                  onAdd={() => setRangeSheet({ weekday })}
-                  onEdit={(rule) => setRangeSheet({ weekday, rule })}
-                  onRemove={(rule) =>
-                    setConfirm({
-                      title: 'הסרת טווח',
-                      message: `להסיר את הטווח ${formatHours(rule.start_time, rule.end_time)}?`,
-                      confirmLabel: 'הסרה',
-                      onConfirm: () => rules.remove(rule.id),
-                    })
-                  }
-                  onClearDay={() =>
-                    setConfirm({
-                      title: `סימון יום ${name} כלא זמין`,
-                      message: 'כל הטווחים של היום הזה יוסרו. אפשר להוסיף מחדש בכל עת.',
-                      confirmLabel: 'סימון כלא זמין',
-                      onConfirm: () => rules.removeDay(weekday),
-                    })
-                  }
-                />
-              ))}
-        </div>
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+          {/* השבוע הקבוע: שורה לכל יום */}
+          <Panel title="שבוע קבוע">
+            {rules.loading
+              ? [0, 1, 2].map((i) => <Skeleton key={i} className="mt-2 h-12" />)
+              : WEEKDAYS.map((name, weekday) => (
+                  <DayRow
+                    key={weekday}
+                    dayName={name}
+                    ranges={rulesByDay[weekday] ?? []}
+                    onAdd={() => setRangeSheet({ weekday })}
+                    onEdit={(rule) => setRangeSheet({ weekday, rule })}
+                  />
+                ))}
+          </Panel>
 
-        {/* זמינות חד-פעמית */}
-        <Section title="זמינות חד-פעמית" onAdd={() => setOneTimeOpen(true)}>
-          <p className="py-1 text-sm text-muted">
-            פתיחת תאריך ושעה בודדים — חריג מחוץ ללוח השבועי.
-          </p>
-        </Section>
-
-        {/* חופשות וימים חסומים */}
-        <Section title="חופשות וימים חסומים" onAdd={() => setBlockOpen(true)}>
-          {blocks.loading && <Skeleton className="h-12" />}
-          {blocks.blocks?.length === 0 && (
-            <p className="py-1 text-sm text-muted">
-              אין תאריכים חסומים. אפשר לחסום ימי חופשה או ימים לא זמינים.
-            </p>
-          )}
-          <div className="space-y-2">
-            {blocks.blocks?.map((b) => (
-              <div
-                key={b.id}
-                className="flex items-center justify-between rounded-2xl bg-surface px-4 py-3"
-              >
-                <div>
-                  <div className="text-sm font-semibold text-ink">
-                    {formatDateShort(b.start_date)}
-                    {b.end_date !== b.start_date &&
-                      ` – ${formatDateShort(b.end_date)}`}
+          <div className="space-y-4">
+            <Panel title="חופשות וימים סגורים" action={<AddButton onClick={() => setBlockOpen(true)}>חסימה</AddButton>}>
+              {blocks.loading && <Skeleton className="h-12" />}
+              {blocks.blocks?.length === 0 && (
+                <p className="py-1 text-sm text-muted">אין ימים סגורים.</p>
+              )}
+              {blocks.blocks?.map((b) => (
+                <Row key={b.id}>
+                  <div className="min-w-0">
+                    <div className="font-semibold">
+                      {formatDateShort(b.start_date)}
+                      {b.end_date !== b.start_date && ` עד ${formatDateShort(b.end_date)}`}
+                    </div>
+                    {b.reason && <div className="truncate text-xs text-muted">{b.reason}</div>}
                   </div>
-                  {b.reason && (
-                    <div className="text-xs text-muted">{b.reason}</div>
-                  )}
-                </div>
-                <button
-                  onClick={() =>
-                    setConfirm({
-                      title: 'הסרת חסימה',
-                      message: 'התאריכים האלה יחזרו להיות זמינים ליצירת מועדים.',
-                      confirmLabel: 'הסרה',
-                      onConfirm: () => blocks.remove(b.id),
-                    })
-                  }
-                  className="rounded-full px-2 py-1 text-sm text-danger hover:bg-bg"
-                >
-                  הסרה
-                </button>
-              </div>
-            ))}
-          </div>
-        </Section>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setConfirm({
+                        title: 'פתיחת הימים מחדש',
+                        message: 'התאריכים האלה יחזרו להיות פתוחים לשיעורים.',
+                        confirmLabel: 'פתיחה מחדש',
+                        onConfirm: () => blocks.remove(b.id),
+                      })
+                    }
+                    className="shrink-0 text-sm font-semibold text-muted hover:text-ink"
+                  >
+                    הסרה
+                  </button>
+                </Row>
+              ))}
+            </Panel>
 
-        {/* יצירת מועדים — פעולה ראשית בתחתית */}
-        <Card className="mt-8 border border-line">
-          <h2 className="font-bold text-ink">יצירת מועדים</h2>
-          <p className="mt-1 text-sm text-muted">
-            המערכת תיצור מועדים פתוחים לפי הזמינות השבועית שהוגדרה, ל-30 הימים
-            הקרובים.
-          </p>
-          <Button
-            fullWidth
-            size="lg"
-            className="mt-4"
-            loading={generating}
-            onClick={generate}
-          >
-            יצירת זמינות לחודש הקרוב
-          </Button>
-        </Card>
-      </div>
+            <Panel title="מועד חד-פעמי" action={<AddButton onClick={() => setOneTimeOpen(true)}>מועד</AddButton>}>
+              <p className="text-sm text-muted">פתיחת תאריך ושעה בודדים, מחוץ לשבוע הקבוע.</p>
+            </Panel>
+          </div>
+        </div>
+      </Page>
 
       {rangeSheet && (
         <RangeFormSheet
@@ -233,6 +194,16 @@ export function AvailabilityManager() {
           dayName={WEEKDAYS[rangeSheet.weekday]}
           onClose={() => setRangeSheet(null)}
           onSave={saveRange}
+          onRemove={() => {
+            const rule = rangeSheet.rule!
+            setRangeSheet(null)
+            setConfirm({
+              title: 'מחיקת שעות',
+              message: `למחוק את ${formatHours(rule.start_time, rule.end_time)} ביום ${WEEKDAYS[rule.weekday]}?`,
+              confirmLabel: 'מחיקה',
+              onConfirm: () => rules.remove(rule.id),
+            })
+          }}
         />
       )}
       {oneTimeOpen && <OneTimeSheet onClose={() => setOneTimeOpen(false)} />}
@@ -250,107 +221,60 @@ export function AvailabilityManager() {
 }
 
 // ---------------------------------------------------------------------------
-// כרטיס יום
+// שורת יום: שם, טווחי השעות (לחיצה = עריכה), והוספה
 // ---------------------------------------------------------------------------
-function DayCard({
+function DayRow({
   dayName,
   ranges,
   onAdd,
   onEdit,
-  onRemove,
-  onClearDay,
 }: {
   dayName: string
   ranges: AvailabilityRule[]
   onAdd: () => void
   onEdit: (rule: AvailabilityRule) => void
-  onRemove: (rule: AvailabilityRule) => void
-  onClearDay: () => void
 }) {
-  const available = ranges.length > 0
   return (
-    <Card className="border border-line">
-      <div className="flex items-center justify-between">
-        <h3 className="font-bold text-ink">{`יום ${dayName}`}</h3>
-        {available && (
-          <button
-            onClick={onClearDay}
-            className="text-xs font-medium text-muted hover:text-danger"
-          >
-            סימון כלא זמינה
-          </button>
-        )}
+    <div className="flex items-start gap-3 border-t border-line py-2.5 first:border-t-0">
+      <div className="w-14 shrink-0 pt-1.5 font-bold">{dayName}</div>
+      <div className="flex min-w-0 flex-1 flex-wrap gap-2">
+        {ranges.length === 0 && <span className="pt-1.5 text-sm text-muted">סגור</span>}
+        {ranges.map((r) => {
+          const details = [
+            r.slot_minutes !== 60 ? `כל ${r.slot_minutes} דק׳` : null,
+            r.allowed_services?.length ? servicesShort(r.allowed_services) : null,
+            locationShort(r.location_mode) || null,
+          ].filter(Boolean)
+          return (
+            <button
+              key={r.id}
+              type="button"
+              onClick={() => onEdit(r)}
+              className="rounded-xl border border-line bg-card px-3 py-1.5 text-start hover:bg-surface"
+            >
+              <div dir="ltr" className="text-end text-sm font-bold tabular-nums">
+                {formatHours(r.start_time, r.end_time)}
+              </div>
+              {details.length > 0 && <div className="text-[11px] text-muted">{details.join(', ')}</div>}
+            </button>
+          )
+        })}
       </div>
-
-      {available ? (
-        <div className="mt-2 divide-y divide-line">
-          {ranges.map((r) => (
-            <div key={r.id} className="flex items-center justify-between gap-2 py-2.5">
-              <button
-                onClick={() => onEdit(r)}
-                className="flex-1 text-right"
-              >
-                <div className="font-semibold text-ink">
-                  {formatHours(r.start_time, r.end_time)}
-                </div>
-                <div className="text-xs text-muted">
-                  כל {r.slot_minutes} דק׳ · {servicesShort(r.allowed_services)}
-                  {locationShort(r.location_mode) &&
-                    ` · ${locationShort(r.location_mode)}`}
-                </div>
-              </button>
-              <button
-                onClick={() => onRemove(r)}
-                aria-label="הסרת טווח"
-                className="rounded-full px-2 py-1 text-sm text-danger hover:bg-bg"
-              >
-                ✕
-              </button>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className="mt-1 text-sm text-muted">לא זמינה ביום זה.</p>
-      )}
-
       <button
+        type="button"
         onClick={onAdd}
-        className="mt-3 w-full rounded-2xl border border-dashed border-line py-2.5 text-sm font-semibold text-accent transition-colors hover:bg-accent-soft"
+        aria-label={`הוספת שעות ליום ${dayName}`}
+        className="grid size-9 shrink-0 place-items-center rounded-full border border-line hover:bg-surface"
       >
-        + הוספת טווח
+        <IconPlus size={16} />
       </button>
-    </Card>
+    </div>
   )
 }
 
 // ---------------------------------------------------------------------------
 // בלוקי עזר
 // ---------------------------------------------------------------------------
-function Section({
-  title,
-  onAdd,
-  children,
-}: {
-  title: string
-  onAdd: () => void
-  children: ReactNode
-}) {
-  return (
-    <section className="mt-8">
-      <div className="mb-2 flex items-center justify-between">
-        <h2 className="font-bold text-ink">{title}</h2>
-        <button
-          onClick={onAdd}
-          className="rounded-full bg-accent-soft px-3 py-1.5 text-sm font-semibold text-accent"
-        >
-          + הוספה
-        </button>
-      </div>
-      {children}
-    </section>
-  )
-}
-
 function ServiceChips({
   value,
   onChange,
@@ -427,11 +351,13 @@ function RangeFormSheet({
   dayName,
   onClose,
   onSave,
+  onRemove,
 }: {
   weekday: number
   rule?: AvailabilityRule
   dayName: string
   onClose: () => void
+  onRemove?: () => void
   onSave: (values: RangeValues, ruleId?: string) => void | Promise<void>
 }) {
   const toast = useToast()
@@ -535,8 +461,18 @@ function RangeFormSheet({
         </div>
 
         <Button fullWidth size="lg" loading={saving} onClick={save}>
-          {rule ? 'שמירת הטווח' : 'הוספת הטווח'}
+          {rule ? 'שמירת השעות' : 'הוספת השעות'}
         </Button>
+        {rule && onRemove && (
+          <button
+            type="button"
+            disabled={saving}
+            onClick={onRemove}
+            className="w-full text-center text-sm font-semibold text-danger"
+          >
+            מחיקת השעות האלה
+          </button>
+        )}
       </div>
     </Sheet>
   )
