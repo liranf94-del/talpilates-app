@@ -8,7 +8,7 @@ import {
 import type { ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
-import { disablePush } from '@/lib/push'
+import { disablePush, pushState } from '@/lib/push'
 import type { Profile } from '@/lib/types'
 
 interface AuthState {
@@ -53,10 +53,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     })
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s)
       if (s?.user) {
         loadProfile(s.user.id)
+        // בכל פתיחה: מוודאים שהמנוי להתראות קיים ורשום בשרת
+        if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN') void pushState().catch(() => {})
       } else {
         setProfile(null)
       }

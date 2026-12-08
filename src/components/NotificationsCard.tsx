@@ -91,7 +91,7 @@ export function NotificationsCard({ className }: { className?: string }) {
               disabled={busy}
               onClick={() =>
                 run(async () => {
-                  await disablePush()
+                  await disablePush(true)
                   setState('off')
                   toast.success('ההתראות כובו')
                 })
