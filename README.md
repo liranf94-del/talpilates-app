@@ -77,6 +77,14 @@ PWA להזמנת שיעורי פילאטיס פרטיים אצל טל הראל. 
 **פריסה נדרשת, לפי הסדר:** להריץ את `supabase/migrations/0021_reschedule_waitlist.sql`, ואז
 `supabase functions deploy reschedule-booking` ו-`supabase functions deploy waitlist-notify --no-verify-jwt`. רק אחר כך למזג.
 
+## v3 — שלב 8 (מקצועי)
+
+- **טל:** אחרי "התקיים" שדה "מה עבדנו היום". בכרטיס הלקוחה: ציר הסיכומים, תרגילים לבית, תזכורת מעקב (מופיעה ב"לטיפול" ביום שלה) ושאלון ההיכרות (גם בפרטי השיעור ביומן).
+- **מתאמנת:** "התרגילים שלי" בתפריט, שאלון קצר לפני ההזמנה הראשונה, עדכון הצהרת בריאות אחרי שנה, ו"X שיעורים החודש" על הכרטיסייה.
+- שיעור ניסיון הוא ההזמנה הראשונה עם שאלון. אין שירות או מחיר נפרדים. העמודה `health_reviewed_at` מהאפיון לא נדרשה.
+
+**פריסה נדרשת:** להריץ את `supabase/migrations/0022_professional.sql` ואז למזג. אין Edge Functions חדשות.
+
 ## סטאק
 
 - **Frontend/PWA:** Vite + React 19 + TypeScript + Tailwind v4 + `vite-plugin-pwa`

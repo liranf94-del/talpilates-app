@@ -1,6 +1,11 @@
 /** תאריכים ושעות לפי שעון ישראל. תאריך = "YYYY-MM-DD". */
 const TZ = 'Asia/Jerusalem'
 
+/** הצהרת בריאות תקפה שנה */
+export function healthCurrent(declaredAt: string | null | undefined): boolean {
+  return Boolean(declaredAt) && Date.parse(declaredAt!) > Date.now() - 365 * 86_400_000
+}
+
 export function israelToday(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date())
 }

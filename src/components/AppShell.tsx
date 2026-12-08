@@ -5,6 +5,7 @@ import { ShareSheet } from '@/features/admin/ShareSheet'
 import {
   IconBell,
   IconChat,
+  IconClipboard,
   IconClock,
   IconInbox,
   IconLogout,
@@ -232,6 +233,7 @@ function Menu({ onClose }: { onClose: () => void }) {
       ) : (
         <>
           <MenuRow label="הודעות" icon={<IconChat size={20} />} onClick={() => go('/messages')} />
+          <MenuRow label="התרגילים שלי" icon={<IconClipboard size={20} />} onClick={() => go('/exercises')} />
           <MenuRow label="פרופיל" icon={<IconUser size={20} />} onClick={() => go('/profile')} />
 
           {phone && (

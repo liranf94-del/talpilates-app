@@ -11,9 +11,10 @@ interface HealthStepProps {
 
 /** הצהרת בריאות חד-פעמית — נשמרת ב-profiles ומדלגים עליה בפעמים הבאות. */
 export function HealthStep({ onDone }: HealthStepProps) {
-  const { session, refreshProfile } = useAuth()
+  const { session, profile, refreshProfile } = useAuth()
+  const renewing = Boolean(profile?.health_declared_at)
   const toast = useToast()
-  const [conditions, setConditions] = useState('')
+  const [conditions, setConditions] = useState(profile?.health_declaration?.conditions ?? '')
   const [approved, setApproved] = useState(false)
   const [saving, setSaving] = useState(false)
 
@@ -45,7 +46,7 @@ export function HealthStep({ onDone }: HealthStepProps) {
     <form onSubmit={handleSubmit} className="animate-slide-in">
       <StepHeading
         title="הצהרת בריאות"
-        subtitle="פעם אחת בלבד — כדי שטל תתאים את השיעור בהתאם."
+        subtitle={renewing ? 'עברה שנה מההצהרה הקודמת. כדאי לעבור ולעדכן.' : 'כדי שטל תתאים את השיעור בהתאם.'}
       />
 
       <label className="block text-sm font-medium text-ink">

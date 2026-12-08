@@ -210,7 +210,7 @@ Edge Functions חדשות: `admin-cancel-day`, `reschedule-booking`, `send-remin
 * [x] שלב 5
 * [x] שלב 6
 * [x] שלב 7
-* [ ] שלב 8
+* [x] שלב 8
 * [ ] שלב 9
 
 ## 10. שאלות פתוחות (לליראן ולטל)

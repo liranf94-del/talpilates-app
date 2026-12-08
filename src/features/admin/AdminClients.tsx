@@ -17,6 +17,7 @@ import { formatDateShort, formatTimeRange } from '@/lib/format'
 import { BOOKING_STATUS_LABELS } from '@/lib/types'
 import { cn } from '@/lib/cn'
 import { ClientPackages } from './ClientPackages'
+import { ClientProfessional, IntakeCard } from './ClientProfessional'
 
 function waLink(phone: string): string {
   return `https://wa.me/972${phone.replace(/^0/, '').replace(/\D/g, '')}`
@@ -264,6 +265,8 @@ function ClientDetailSheet({
           )}
         </div>
 
+        <IntakeCard clientId={client.id} />
+
         {/* הערות פנימיות (admin בלבד) */}
         <div>
           <label className="block text-sm font-semibold text-ink">
@@ -290,6 +293,8 @@ function ClientDetailSheet({
 
         {/* חבילות / יתרת שיעורים */}
         <ClientPackages clientId={client.id} />
+
+        <ClientProfessional clientId={client.id} />
 
         {/* היסטוריית הזמנות */}
         <div>

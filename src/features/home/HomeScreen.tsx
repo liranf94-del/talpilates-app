@@ -18,7 +18,7 @@ import { downloadLessonICS } from '@/lib/calendar'
 import { freeCancelLabel, lessonStartMs } from '@/lib/cancellation'
 import { normalizeILPhone, waHref } from '@/lib/contact'
 import { freezeText, openFreeze } from '@/lib/packages'
-import { dayMonth, israelTimeMs, weekdayShort } from '@/lib/time'
+import { dayMonth, israelTimeMs, israelToday, weekdayShort } from '@/lib/time'
 import { LOCATION_LABELS } from '@/lib/types'
 import type { BookingLocation, ServiceSlug } from '@/lib/types'
 
@@ -47,6 +47,10 @@ export function HomeScreen() {
   const next = byTime.find((b) => b.status === 'approved' && lessonStartMs(b) > Date.now())
   // "השיעור האחרון שלה" קובע את השירות והמיקום של השעות הפנויות
   const last = byTime.findLast((b) => ['approved', 'completed', 'no_show'].includes(b.status))
+
+  // רצף: שיעורים שהתקיימו החודש
+  const month = israelToday().slice(0, 7)
+  const monthCount = byTime.filter((b) => b.status === 'completed' && b.date.startsWith(month)).length
 
   const usable = activeCards.filter((c) => c.remaining > 0)
   const card = usable[0] ?? activeCards[0]
@@ -141,7 +145,7 @@ export function HomeScreen() {
           <PunchCard
             title={card.plan?.title ?? 'הכרטיסייה שלך'}
             validUntil={card.expires_at ? dayMonth(card.expires_at) : undefined}
-            note={freeze ? freezeText(freeze) : undefined}
+            note={freeze ? freezeText(freeze) : monthCount > 1 ? `${monthCount} שיעורים החודש` : undefined}
             total={card.total}
             remaining={card.remaining}
             onBook={

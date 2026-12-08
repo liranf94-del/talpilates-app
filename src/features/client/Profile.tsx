@@ -5,7 +5,7 @@ import { NotificationsCard } from '@/components/NotificationsCard'
 import { Button, Card, Input, Skeleton, useToast } from '@/components/ui'
 import { useAuth } from '@/hooks/useAuth'
 import { supabase } from '@/lib/supabase'
-import { israelToday } from '@/lib/time'
+import { healthCurrent, israelToday } from '@/lib/time'
 import type { HealthDeclaration } from '@/lib/types'
 
 const PRIVACY_URL = 'https://www.talpilates.co.il/privacy-policy'
@@ -318,6 +318,11 @@ function HealthSection({
       ) : (
         <p className="mt-2 text-sm text-muted">טרם מולאה הצהרת בריאות.</p>
       )}
+
+      {declaredAt && !healthCurrent(declaredAt) && (
+        <p className="mt-2 text-sm font-semibold text-warn">עברה שנה, צריך לעדכן את ההצהרה.</p>
+      )}
+      <p className="mt-2 text-xs text-muted">הריון, פציעה או שינוי אחר? כדאי לעדכן.</p>
 
       {!open && (
         <button

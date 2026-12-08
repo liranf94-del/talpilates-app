@@ -9,6 +9,7 @@ import {
   ListRow,
   Sheet,
   Skeleton,
+  useToast,
   StatCard,
   TodoItem,
   TravelRow,
@@ -17,6 +18,7 @@ import { cardFor, lessonEnd, lessonStart, useAdminDashboard } from '@/hooks/useA
 import type { DashboardData, DashLesson } from '@/hooks/useAdminDashboard'
 import { useAuth } from '@/hooks/useAuth'
 import { useSetting } from '@/hooks/useSetting'
+import { supabase } from '@/lib/supabase'
 import { cn } from '@/lib/cn'
 import { normalizeILPhone, waHref } from '@/lib/contact'
 import { formatDateLong, formatDateShort, formatPrice, formatTime } from '@/lib/format'
@@ -48,7 +50,7 @@ function countdown(l: DashLesson, now: number): string | null {
 
 interface Todo {
   key: string
-  kind: 'charge' | 'mark' | 'request' | 'health' | 'horizon' | 'card' | 'birthday' | 'absent'
+  kind: 'charge' | 'mark' | 'request' | 'health' | 'horizon' | 'card' | 'birthday' | 'absent' | 'followup'
   label: string
   /** נוסח קצר לפס "לטיפול" */
   short: string
@@ -58,16 +60,44 @@ interface Todo {
 
 export function AdminDashboard() {
   const navigate = useNavigate()
+  const toast = useToast()
   const { profile } = useAuth()
   const { data, failed, reload } = useAdminDashboard()
   const [marking, setMarking] = useState<DashLesson | null>(null)
   const [sheet, setSheet] = useState<null | 'todo' | 'share'>(null)
+  const [following, setFollowing] = useState<DashboardData['followUps'][number] | null>(null)
   const { generate, generating } = useGenerateAvailability(() => void reload())
 
   const todos = data ? buildTodos(data) : []
+  const followPhone = normalizeILPhone(following?.client?.phone)
+
+  async function finishFollowUp(id: string) {
+    const { error } = await supabase.from('follow_ups')
+      .update({ done_at: new Date().toISOString() }).eq('id', id)
+    if (error) {
+      toast.error('השמירה נכשלה. אפשר לנסות שוב.')
+      return
+    }
+    toast.success('סומן כטופל')
+    setFollowing(null)
+    void reload()
+  }
 
   function buildTodos(d: DashboardData): Todo[] {
     const list: Todo[] = []
+    for (const f of d.followUps) {
+      const name = f.client?.full_name.split(' ')[0] ?? 'לקוחה'
+      list.push({
+        key: `f-${f.id}`,
+        kind: 'followup',
+        label: `מעקב · ${name}${f.note ? ` · ${f.note}` : ''}`,
+        short: `מעקב אחרי ${name}`,
+        onClick: () => {
+          setSheet(null)
+          setFollowing(f)
+        },
+      })
+    }
     for (const l of d.unmarked)
       list.push({
         key: `m-${l.id}`,
@@ -293,6 +323,24 @@ export function AdminDashboard() {
       <Sheet open={sheet === 'todo'} onClose={() => setSheet(null)} title="לטיפול">
         {todos.length ? todoRows : <p className="text-sm text-muted">הכול מטופל.</p>}
       </Sheet>
+      {following && (
+        <Sheet open title={`מעקב · ${following.client?.full_name ?? 'לקוחה'}`} onClose={() => setFollowing(null)}>
+          {following.note && <p className="mb-3 text-sm text-ink">{following.note}</p>}
+          {followPhone && (
+            <a
+              href={waHref(followPhone, `היי ${following.client?.full_name.split(' ')[0]}, מה שלומך?`)}
+              target="_blank"
+              rel="noreferrer"
+              className="mb-3 block rounded-[var(--radius-btn)] border border-line py-2.5 text-center text-sm font-semibold"
+            >
+              וואטסאפ
+            </a>
+          )}
+          <Button fullWidth onClick={() => void finishFollowUp(following.id)}>
+            טופל
+          </Button>
+        </Sheet>
+      )}
       {sheet === 'share' && <ShareSheet onClose={() => setSheet(null)} />}
       {marking && (
         <LessonActionsSheet
