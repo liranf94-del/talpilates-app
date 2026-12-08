@@ -9,6 +9,7 @@
 export interface Busy {
   start: number
   end: number
+  title: string
 }
 
 const DEFAULT_TZ = 'Asia/Jerusalem'
@@ -31,6 +32,7 @@ interface When {
 
 interface Ev {
   uid: string
+  title: string
   start: When
   duration: number
   rrule: string | null
@@ -160,6 +162,7 @@ function toEvent(props: Prop[], calTz: string): Ev | null {
   const ridWhen = rid && parseWhen(rid.value, rid.params.TZID, calTz)
   return {
     uid: get('UID')?.value ?? '',
+    title: (get('SUMMARY')?.value ?? '').replace(/\\([,;\\])/g, '$1'),
     start,
     duration,
     rrule: get('RRULE')?.value ?? null,
@@ -265,25 +268,25 @@ export function busyTimes(text: string, from: number, to: number): { busy: Busy[
   )
   const busy: Busy[] = []
   let unsupported = 0
-  const add = (start: number, duration: number) => {
-    if (duration > 0 && start < to && start + duration > from) busy.push({ start, end: start + duration })
+  const add = (start: number, duration: number, title: string) => {
+    if (duration > 0 && start < to && start + duration > from) busy.push({ start, end: start + duration, title })
   }
   for (const e of events) {
     if (e.recurrenceId != null || !e.rrule) {
       // מופע ששונה מוחלף בעצמו; מופע שבוטל פשוט לא נוסף
-      if (!e.free) add(msOf(e.start), e.duration)
+      if (!e.free) add(msOf(e.start), e.duration, e.title)
       continue
     }
     if (e.free) continue
     const list = expand(e, to)
     if (!list) {
       unsupported++
-      add(msOf(e.start), e.duration)
+      add(msOf(e.start), e.duration, e.title)
       continue
     }
     for (const o of list) {
       if (e.exdates.has(o.start) || e.exdays.has(o.ymd) || overridden.has(`${e.uid}|${o.start}`)) continue
-      add(o.start, e.duration)
+      add(o.start, e.duration, e.title)
     }
   }
   return { busy, unsupported }

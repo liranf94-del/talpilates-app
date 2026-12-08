@@ -2,18 +2,18 @@ import type { ReactNode } from 'react'
 import { IconBell, IconCalendar, IconChat, IconCheck, IconUsers, IconClipboard, IconPayment, IconPlus, IconTicket } from '@/components/icons'
 
 const KINDS = {
-  birthday: { tone: 'bg-pink-100 text-pink-700', Icon: IconBell },
-  absent: { tone: 'bg-accent-soft text-accent', Icon: IconUsers },
+  birthday: { tone: 'bg-surface text-ink', Icon: IconBell },
+  absent: { tone: 'bg-surface text-ink', Icon: IconUsers },
   charge: { tone: 'bg-orange-100 text-warn', Icon: IconPayment },
-  mark: { tone: 'bg-accent-soft text-accent', Icon: IconCheck },
-  request: { tone: 'bg-violet-100 text-violet-700', Icon: IconPlus },
-  horizon: { tone: 'bg-orange-100 text-travel', Icon: IconCalendar },
+  mark: { tone: 'bg-surface text-ink', Icon: IconCheck },
+  request: { tone: 'bg-surface text-ink', Icon: IconPlus },
+  horizon: { tone: 'bg-surface text-ink', Icon: IconCalendar },
   card: { tone: 'bg-orange-100 text-warn', Icon: IconTicket },
-  followup: { tone: 'bg-violet-100 text-violet-700', Icon: IconBell },
-  referral: { tone: 'bg-accent-soft text-accent', Icon: IconUsers },
-  review: { tone: 'bg-orange-100 text-warn', Icon: IconChat },
+  followup: { tone: 'bg-surface text-ink', Icon: IconBell },
+  referral: { tone: 'bg-surface text-ink', Icon: IconUsers },
+  review: { tone: 'bg-surface text-ink', Icon: IconChat },
   conflict: { tone: 'bg-orange-100 text-warn', Icon: IconCalendar },
-  health: { tone: 'bg-pink-100 text-pink-700', Icon: IconClipboard },
+  health: { tone: 'bg-surface text-ink', Icon: IconClipboard },
 }
 
 /** שורה ברשימת "לטיפול". */

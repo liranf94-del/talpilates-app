@@ -60,7 +60,17 @@ export interface DashboardData {
   birthdays: DashClient[]
   /** ביקרו בעבר, לא היו 14 יום ואין להן שיעור קדימה */
   absent: (DashClient & { lastVisit: string })[]
-  week: { date: string; open: number }[]
+  week: { date: string; open: number; taken: number }[]
+  /** מתוך המועדים של 7 הימים הקרובים, כמה תפוסים */
+  occupancy: { taken: number; total: number }
+  /** החודש: תשלומים שהתקבלו + שיעורים בקליניקות */
+  income: { total: number; clinics: number; previous: number }
+  monthLessons: { done: number; cancelled: number }
+  clients: { active: number; new: number }
+  debtors: { client_id: string; name: string; total: number }[]
+  tomorrow: DashLesson[]
+  /** מה לדעת לפני השיעור הבא */
+  nextInfo: { injuries: string | null; lastNote: string | null }
   /** תזכורות מעקב שהגיע זמנן */
   followUps: { id: string; note: string | null; client: DashClient | null }[]
   /** "הביאי חברה" ובקשת ביקורת */
@@ -113,7 +123,8 @@ async function fetchDashboard(): Promise<DashboardData> {
     supabase.from('bookings').select(SELECT).eq('status', 'pending').order('date'),
     supabase.from('plan_requests').select('*', { count: 'exact', head: true })
       .eq('status', 'pending'),
-    supabase.from('payment_records').select('client_id, amount_ils').eq('status', 'pending'),
+    supabase.from('payment_records').select('client_id, amount_ils, client:profiles!payment_records_client_id_fkey(full_name)')
+      .eq('status', 'pending'),
     supabase.from('punch_cards')
       .select('id, client_id, service_slug, location_mode, total, remaining, expires_at, status,' +
         ' client:profiles!punch_cards_client_id_fkey(full_name, phone)')
@@ -121,7 +132,7 @@ async function fetchDashboard(): Promise<DashboardData> {
       .order('expires_at', { nullsFirst: false }),
     supabase.from('availability').select('date').in('status', ['open', 'held', 'booked'])
       .gte('date', today).order('date', { ascending: false }).limit(1),
-    supabase.from('availability').select('date, start_time').eq('status', 'open')
+    supabase.from('availability').select('date, start_time, status').in('status', ['open', 'held', 'booked'])
       .gte('date', today).lte('date', addDays(today, 6)),
     supabase.from('bookings')
       .select('client_id, date, client:profiles(id, full_name, phone)')
@@ -155,9 +166,67 @@ async function fetchDashboard(): Promise<DashboardData> {
   const [approvedRes, doneRes, requestsRes, plansRes, chargesRes, cardsRes, lastRes, weekRes, visitsRes] = results
   const approved = (approvedRes.data ?? []) as unknown as DashLesson[]
   const done = (doneRes.data ?? []) as unknown as DashLesson[]
-  const charges = (chargesRes.data ?? []) as { client_id: string; amount_ils: number }[]
+  const charges = (chargesRes.data ?? []) as unknown as {
+    client_id: string
+    amount_ils: number
+    client: { full_name: string } | null
+  }[]
   const cards = (cardsRes.data ?? []) as unknown as DashCard[]
-  const open = (weekRes.data ?? []) as { date: string; start_time: string }[]
+  const slots = ((weekRes.data ?? []) as { date: string; start_time: string; status: string }[])
+    .filter((s) => israelTimeMs(s.date, s.start_time) > now)
+  const open = slots.filter((s) => s.status === 'open')
+  const next = approved.find((l) => lessonEnd(l) > now) ?? null
+
+  // נפרד: מידע משלים, כשל כאן לא מפיל את הדשבורד
+  const month = `${today.slice(0, 7)}-01`
+  const prevMonth = `${addDays(month, -1).slice(0, 7)}-01`
+  const monthStart = israelTimeMs(month, '00:00')
+  const prevStart = new Date(israelTimeMs(prevMonth, '00:00')).toISOString()
+  const [paidRes, clinicRes, monthRes, newRes, intakeRes, noteRes] = await Promise.all([
+    supabase.from('payment_records').select('amount_ils, paid_at').eq('status', 'paid').gte('paid_at', prevStart),
+    // לפני מיגרציה 0025 הטבלה לא קיימת, ואז אין הכנסות מקליניקות
+    supabase.from('clinic_lessons').select('starts_at, lessons, amount_ils').gte('starts_at', prevStart),
+    supabase.from('bookings').select('status').in('status', ['completed', 'cancelled'])
+      .gte('date', month).lte('date', today),
+    supabase.from('profiles').select('*', { count: 'exact', head: true })
+      .eq('role', 'client').gte('created_at', new Date(monthStart).toISOString()),
+    next
+      ? supabase.from('intake_answers').select('injuries').eq('client_id', next.client_id).limit(1)
+      : null,
+    next
+      ? supabase.from('session_notes').select('body').eq('client_id', next.client_id)
+          .order('created_at', { ascending: false }).limit(1)
+      : null,
+  ])
+  const sum = (rows: { amount_ils: number }[]) => rows.reduce((t, r) => t + Number(r.amount_ils), 0)
+  const paid = (paidRes.data ?? []) as { amount_ils: number; paid_at: string }[]
+  const clinic = (clinicRes.data ?? []) as { starts_at: string; lessons: number; amount_ils: number }[]
+  const thisMonth = (at: string) => Date.parse(at) >= monthStart
+  const clinicNow = clinic.filter((c) => thisMonth(c.starts_at))
+  const income = {
+    total: sum(paid.filter((p) => thisMonth(p.paid_at))) + sum(clinicNow),
+    clinics: sum(clinicNow),
+    previous: sum(paid.filter((p) => !thisMonth(p.paid_at))) + sum(clinic.filter((c) => !thisMonth(c.starts_at))),
+  }
+  const monthRows = (monthRes.data ?? []) as { status: string }[]
+  const monthLessons = {
+    done: monthRows.filter((r) => r.status === 'completed').length + clinicNow.reduce((t, c) => t + c.lessons, 0),
+    cancelled: monthRows.filter((r) => r.status === 'cancelled').length,
+  }
+  const visits = (visitsRes.data ?? []) as unknown as { client_id: string; date: string }[]
+  const clients = {
+    active: new Set([
+      ...approved.filter((l) => lessonEnd(l) > now).map((l) => l.client_id),
+      ...visits.filter((v) => v.date >= addDays(today, -30)).map((v) => v.client_id),
+    ]).size,
+    new: newRes.count ?? 0,
+  }
+  const debtors = new Map<string, DashboardData['debtors'][number]>()
+  for (const c of charges) {
+    const d = debtors.get(c.client_id) ?? { client_id: c.client_id, name: c.client?.full_name ?? 'לקוחה', total: 0 }
+    d.total += Number(c.amount_ils)
+    debtors.set(c.client_id, d)
+  }
 
   const expired = (c: DashCard) =>
     c.status === 'expired' || (c.expires_at != null && c.expires_at < today)
@@ -204,7 +273,17 @@ async function fetchDashboard(): Promise<DashboardData> {
     today: [...approved.filter((l) => l.date === today), ...done].sort((a, b) =>
       a.start_time.localeCompare(b.start_time),
     ),
-    next: approved.find((l) => lessonEnd(l) > now) ?? null,
+    next,
+    nextInfo: {
+      injuries: (intakeRes?.data?.[0] as { injuries: string | null } | undefined)?.injuries?.trim() || null,
+      lastNote: (noteRes?.data?.[0] as { body: string } | undefined)?.body ?? null,
+    },
+    income,
+    monthLessons,
+    clients,
+    debtors: [...debtors.values()].sort((a, b) => b.total - a.total),
+    tomorrow: approved.filter((l) => l.date === addDays(today, 1)),
+    occupancy: { taken: slots.length - open.length, total: slots.length },
     unmarked: approved.filter((l) => lessonEnd(l) <= now),
     requests,
     planRequests: plansRes.count ?? 0,
@@ -228,7 +307,8 @@ async function fetchDashboard(): Promise<DashboardData> {
       const date = addDays(today, i)
       return {
         date,
-        open: open.filter((s) => s.date === date && israelTimeMs(date, s.start_time) > now).length,
+        open: open.filter((s) => s.date === date).length,
+        taken: slots.filter((s) => s.date === date && s.status !== 'open').length,
       }
     }),
   }
