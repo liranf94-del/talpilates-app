@@ -1,4 +1,4 @@
-/** הכרטיסייה: נייר קרם מוטה, משבצות שנוצלו מנוקבות. */
+/** הכרטיסייה: נייר קרם, משבצות שנוצלו מנוקבות. */
 export function PunchCard({
   title,
   validUntil,
@@ -20,7 +20,7 @@ export function PunchCard({
   return (
     <section
       aria-label={title}
-      className="relative -rotate-1 rounded-[18px] border border-cream-line bg-cream p-4 shadow-[0_8px_20px_rgba(0,0,0,0.06)]"
+      className="relative rounded-[18px] border border-cream-line bg-cream p-4 shadow-[0_8px_20px_rgba(0,0,0,0.06)]"
     >
       <i aria-hidden className={`${notch} -start-[11px] border-e border-cream-line`} />
       <i aria-hidden className={`${notch} -end-[11px] border-s border-cream-line`} />
