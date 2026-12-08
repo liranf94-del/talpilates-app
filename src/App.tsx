@@ -1,4 +1,5 @@
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route, Navigate, useSearchParams } from 'react-router-dom'
+import { bookingService } from '@/lib/bookingLink'
 import type { ReactNode } from 'react'
 import { useAuth } from '@/hooks/useAuth'
 import { LoginScreen } from '@/features/auth/LoginScreen'
@@ -25,6 +26,9 @@ import { AppSplash } from '@/components/AppSplash'
 
 export default function App() {
   const { session, profile, loading, isAdmin } = useAuth()
+
+  const [params] = useSearchParams()
+  const service = bookingService(params.get('service'))
 
   if (loading) return <AppSplash />
 
@@ -53,7 +57,7 @@ export default function App() {
           isAdmin ? <Navigate to="/admin" replace /> : <HomeScreen />,
         )}
       />
-      <Route path="/book" element={requireAuth(<BookingWizard />)} />
+      <Route path="/book" element={!session && service ? <LoginScreen service={service} /> : requireAuth(<BookingWizard />)} />
       <Route path="/my" element={requireAuth(<MyLessons />)} />
       <Route path="/package" element={requireAuth(<MyPackage />)} />
       <Route path="/profile" element={requireAuth(<Profile />)} />

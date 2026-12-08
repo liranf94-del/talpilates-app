@@ -8,22 +8,26 @@ import {
 import type { ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
-import type { Profile } from '@/lib/types'
+import type { Profile, ServiceSlug } from '@/lib/types'
 
 interface AuthState {
   session: Session | null
   profile: Profile | null
   loading: boolean
   isAdmin: boolean
-  signInWithEmail: (email: string) => Promise<{ error: string | null }>
-  signInWithGoogle: () => Promise<{ error: string | null }>
+  signInWithEmail: (email: string, service?: ServiceSlug) => Promise<{ error: string | null }>
+  signInWithGoogle: (service?: ServiceSlug) => Promise<{ error: string | null }>
   signOut: () => Promise<void>
   refreshProfile: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthState | null>(null)
 
-const redirectTo = () => `${window.location.origin}/auth/callback`
+function redirectTo(service?: ServiceSlug) {
+  const callback = new URL('/auth/callback', window.location.origin)
+  if (service) callback.searchParams.set('service', service)
+  return callback.href
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
@@ -67,18 +71,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [loadProfile])
 
-  const signInWithEmail = useCallback(async (email: string) => {
+  const signInWithEmail = useCallback(async (email: string, service?: ServiceSlug) => {
     const { error } = await supabase.auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: redirectTo() },
+      options: { emailRedirectTo: redirectTo(service) },
     })
     return { error: error?.message ?? null }
   }, [])
 
-  const signInWithGoogle = useCallback(async () => {
+  const signInWithGoogle = useCallback(async (service?: ServiceSlug) => {
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: redirectTo() },
+      options: { redirectTo: redirectTo(service) },
     })
     return { error: error?.message ?? null }
   }, [])

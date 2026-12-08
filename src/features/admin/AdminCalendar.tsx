@@ -48,16 +48,15 @@ function servicesText(slugs: ServiceSlug[] | null): string {
 
 export function AdminCalendar() {
   const toast = useToast()
-  const [weekStart, setWeekStart] = useState(() =>
-    weekStartOf(israelToday()),
-  )
+  const [selectedDate, setSelectedDate] = useState(israelToday)
+  const weekStart = weekStartOf(selectedDate)
   const { data, loading, reload } = useAdminCalendar(weekStart)
   const [decidingId, setDecidingId] = useState<string | null>(null)
   const [actionTarget, setActionTarget] = useState<CalBooking | null>(null)
   const [detailTarget, setDetailTarget] = useState<CalBooking | null>(null)
   const [acting, setActing] = useState(false)
 
-  const isCurrentWeek = weekStart === weekStartOf(israelToday())
+  const isToday = selectedDate === israelToday()
   const days = useMemo(
     () => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)),
     [weekStart],
@@ -122,7 +121,7 @@ export function AdminCalendar() {
 
   return (
     <AppShell>
-      <div className="mx-auto w-full max-w-md px-5 py-8">
+      <div className="mx-auto w-full max-w-7xl px-5 py-8">
         <header>
           <p className="text-sm text-muted">לוח ניהול</p>
           <h1 className="text-2xl font-extrabold text-ink">יומן</h1>
@@ -132,34 +131,50 @@ export function AdminCalendar() {
         </header>
 
         {/* ניווט שבועי */}
-        <div className="mt-4 flex items-center gap-2">
+        <div className="mt-4 flex max-w-lg items-center gap-2">
           <button
-            onClick={() => setWeekStart((w) => addDays(w, -7))}
+            onClick={() => setSelectedDate((date) => addDays(date, -7))}
             className="flex-1 rounded-2xl border border-line bg-surface py-2.5 text-sm font-semibold text-ink"
           >
             שבוע קודם
           </button>
           <button
-            onClick={() => setWeekStart(weekStartOf(israelToday()))}
-            disabled={isCurrentWeek}
+            onClick={() => setSelectedDate(israelToday())}
+            disabled={isToday}
             className={cn(
               'flex-1 rounded-2xl py-2.5 text-sm font-semibold transition-colors',
-              isCurrentWeek
+              isToday
                 ? 'bg-surface text-muted'
                 : 'bg-accent text-white',
             )}
           >
-            השבוע
+            היום
           </button>
           <button
-            onClick={() => setWeekStart((w) => addDays(w, 7))}
+            onClick={() => setSelectedDate((date) => addDays(date, 7))}
             className="flex-1 rounded-2xl border border-line bg-surface py-2.5 text-sm font-semibold text-ink"
           >
             שבוע הבא
           </button>
         </div>
 
-        <div className="mt-6 space-y-3">
+        <label className="mt-4 flex items-center gap-3 text-sm font-semibold">
+          מעבר לתאריך
+          <input type="date" value={selectedDate} onChange={e => {
+            if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) setSelectedDate(e.target.value)
+          }} className="min-h-11 rounded-xl border border-line bg-bg px-3" />
+        </label>
+        <div aria-label="בחירת יום" className="mt-4 grid grid-cols-7 gap-1 md:hidden">
+          {days.map(date => (
+            <button key={date} aria-label={formatDateLong(date)} aria-pressed={date === selectedDate}
+              onClick={() => setSelectedDate(date)}
+              className={cn('min-h-12 rounded-xl text-xs', date === selectedDate ? 'bg-accent text-white' : 'bg-surface text-ink')}>
+              <span className="block">{WEEKDAYS[weekdayOf(date)]}</span>
+              <bdi>{dm(date)}</bdi>
+            </button>
+          ))}
+        </div>
+        <div className="mt-5 grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
           {loading
             ? [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24" />)
             : days.map((date) => {
@@ -192,7 +207,7 @@ export function AdminCalendar() {
                 ].sort((a, b) => a.sort.localeCompare(b.sort))
 
                 return (
-                  <Card key={date} className="border border-line">
+                  <Card key={date} className={cn('min-w-0 border border-line', date !== selectedDate && 'hidden md:block')}>
                     <div className="flex items-baseline justify-between">
                       <h3 className="font-bold text-ink">
                         {`יום ${WEEKDAYS[weekdayOf(date)]}`}

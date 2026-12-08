@@ -4,7 +4,10 @@ import { Logo } from '@/components/Brand'
 import { useAuth } from '@/hooks/useAuth'
 import { isSupabaseConfigured } from '@/lib/supabase'
 
-export function LoginScreen() {
+import { SERVICE_LABELS } from '@/lib/types'
+import type { ServiceSlug } from '@/lib/types'
+
+export function LoginScreen({ service }: { service?: ServiceSlug }) {
   const { signInWithEmail, signInWithGoogle } = useAuth()
   const toast = useToast()
   const [email, setEmail] = useState('')
@@ -15,7 +18,7 @@ export function LoginScreen() {
     e.preventDefault()
     if (!email.trim()) return
     setSending(true)
-    const { error } = await signInWithEmail(email.trim())
+    const { error } = await signInWithEmail(email.trim(), service)
     setSending(false)
     if (error) {
       toast.error('שליחת הקישור נכשלה. יש לנסות שוב.')
@@ -30,7 +33,7 @@ export function LoginScreen() {
         <Logo size={80} className="mx-auto mb-4" />
         <h1 className="text-2xl font-extrabold text-ink">טל פילאטיס</h1>
         <p className="mt-1 text-sm text-muted">
-          הזמנת שיעור פרטי — מהר, מהנייד.
+          {service ? `כניסה לבחירת מועד · ${SERVICE_LABELS[service]}` : 'הזמנת שיעור פרטי — מהר, מהנייד.'}
         </p>
       </div>
 
@@ -93,7 +96,7 @@ export function LoginScreen() {
             fullWidth
             size="lg"
             disabled={!isSupabaseConfigured}
-            onClick={() => signInWithGoogle()}
+            onClick={() => signInWithGoogle(service)}
           >
             <GoogleIcon />
             המשך עם Google
