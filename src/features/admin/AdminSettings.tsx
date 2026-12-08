@@ -3,6 +3,7 @@ import { AppShell } from '@/components/AppShell'
 import { Button, Card } from '@/components/ui'
 import { ArrivalSettings } from './ArrivalSettings'
 import { BusyCalendarSettings } from './BusyCalendarSettings'
+import { ClinicSettings } from './ClinicSettings'
 import { GrowthSettings } from './GrowthSettings'
 import { ReminderSettings } from './ReminderSettings'
 import { NotificationsCard } from '@/components/NotificationsCard'
@@ -36,6 +37,7 @@ export function AdminSettings() {
         <ReminderSettings />
         <ArrivalSettings />
         <BusyCalendarSettings />
+        <ClinicSettings />
         <GrowthSettings />
       </div>
     </AppShell>
