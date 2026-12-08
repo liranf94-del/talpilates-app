@@ -1,35 +1,19 @@
-import { IconForward } from '@/components/icons'
-import { israelToday } from '@/lib/time'
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { IconForward } from '@/components/icons'
 import { AppShell } from '@/components/AppShell'
-import {
-  Button,
-  Card,
-  EmptyState,
-  Input,
-  Sheet,
-  Skeleton,
-  useToast,
-} from '@/components/ui'
-import { supabase } from '@/lib/supabase'
+import { EmptyState, Input, Skeleton } from '@/components/ui'
 import { useAdminClients } from '@/hooks/useAdminClients'
-import type { ClientBooking, ClientRow } from '@/hooks/useAdminClients'
-import { formatDateShort, formatTimeRange } from '@/lib/format'
-import { BOOKING_STATUS_LABELS } from '@/lib/types'
+import type { ClientRow } from '@/hooks/useAdminClients'
+import { formatDateShort } from '@/lib/format'
 import { cn } from '@/lib/cn'
-import { ClientPackages } from './ClientPackages'
-import { ClientProfessional, IntakeCard } from './ClientProfessional'
-
-function waLink(phone: string): string {
-  return `https://wa.me/972${phone.replace(/^0/, '').replace(/\D/g, '')}`
-}
 
 export function AdminClients() {
-  const { clients, loading, error, reload } = useAdminClients()
+  const { clients, loading, error } = useAdminClients()
   const [query, setQuery] = useState('')
   const [onlyUpcoming, setOnlyUpcoming] = useState(false)
   const [onlyMissingHealth, setOnlyMissingHealth] = useState(false)
-  const [selected, setSelected] = useState<ClientRow | null>(null)
+  const navigate = useNavigate()
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -47,10 +31,12 @@ export function AdminClients() {
 
   return (
     <AppShell>
-      <div className="mx-auto w-full max-w-md px-5 py-8">
+      <div className="mx-auto w-full max-w-md px-4 py-4 lg:max-w-3xl lg:px-6 lg:py-6">
         <header>
-          <p className="text-sm text-muted">לוח ניהול</p>
-          <h1 className="text-2xl font-extrabold text-ink">לקוחות</h1>
+          <h1 className="text-[22px] font-extrabold">
+            לקוחות
+            {clients && <span className="num mr-2 text-sm font-normal text-muted">{clients.length}</span>}
+          </h1>
         </header>
 
         <div className="mt-5">
@@ -75,8 +61,8 @@ export function AdminClients() {
           </div>
         </div>
 
-        <div className="mt-6 space-y-3">
-          {loading && [0, 1, 2].map((i) => <Skeleton key={i} className="h-20" />)}
+        <div className="mt-4 space-y-3">
+          {loading && [0, 1, 2].map((i) => <Skeleton key={i} className="h-16" />)}
 
           {error && (
             <EmptyState
@@ -98,23 +84,15 @@ export function AdminClients() {
             />
           )}
 
-          {filtered.map((c) => (
-            <ClientListItem
-              key={c.id}
-              client={c}
-              onClick={() => setSelected(c)}
-            />
-          ))}
+          {filtered.length > 0 && (
+            <div className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-card">
+              {filtered.map((c) => (
+                <ClientListItem key={c.id} client={c} onClick={() => navigate(`/admin/clients/${c.id}`)} />
+              ))}
+            </div>
+          )}
         </div>
       </div>
-
-      {selected && (
-        <ClientDetailSheet
-          client={selected}
-          onClose={() => setSelected(null)}
-          onSaved={reload}
-        />
-      )}
     </AppShell>
   )
 }
@@ -134,7 +112,7 @@ function FilterChip({
       className={cn(
         'rounded-full border px-3 py-1.5 text-sm font-medium transition-colors',
         active
-          ? 'border-accent bg-accent-soft text-accent'
+          ? 'border-black bg-black text-white'
           : 'border-line text-muted',
       )}
     >
@@ -143,241 +121,41 @@ function FilterChip({
   )
 }
 
-function ClientListItem({
-  client,
-  onClick,
-}: {
-  client: ClientRow
-  onClick: () => void
-}) {
+function ClientListItem({ client, onClick }: { client: ClientRow; onClick: () => void }) {
   return (
-    <Card
-      interactive
+    <button
+      type="button"
       onClick={onClick}
-      className="flex items-center justify-between gap-3 border border-line"
+      className="flex min-h-[68px] w-full items-center gap-3 border-t border-line px-4 py-2.5 text-right first:border-t-0 hover:bg-surface/60"
     >
-      <div className="min-w-0">
-        <div className="font-bold text-ink">{client.full_name}</div>
-        <div className="text-sm text-muted" dir="ltr">
-          {client.phone}
-        </div>
-        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="text-muted">{client.bookingCount} שיעורים</span>
-          {client.nextApproved && (
-            <span className="rounded-full bg-accent-soft px-2 py-0.5 font-medium text-accent">
-              הבא: {formatDateShort(client.nextApproved.date)}
-            </span>
-          )}
-          {!client.health_declared_at && (
-            <span className="rounded-full bg-bg px-2 py-0.5 font-medium text-danger">
-              ללא הצהרה
-            </span>
-          )}
-        </div>
-      </div>
+      <span
+        aria-hidden
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface text-sm font-bold"
+      >
+        {client.full_name
+          .split(' ')
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((w) => w[0])
+          .join('')}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-bold">{client.full_name}</span>
+        <span className="block truncate text-xs text-muted">
+          <span dir="ltr" className="num">
+            {client.phone}
+          </span>
+          {' · '}
+          {client.bookingCount} שיעורים
+        </span>
+      </span>
+      <span className="flex shrink-0 flex-col items-end gap-1 text-xs">
+        {client.nextApproved && <span className="num">הבא: {formatDateShort(client.nextApproved.date)}</span>}
+        {!client.health_declared_at && <span className="font-bold text-warn">אין הצהרה</span>}
+      </span>
       <span aria-hidden className="shrink-0 text-muted">
         <IconForward size={16} />
       </span>
-    </Card>
+    </button>
   )
-}
-
-// ---------------------------------------------------------------------------
-// גיליון פרטי לקוחה
-// ---------------------------------------------------------------------------
-function ClientDetailSheet({
-  client,
-  onClose,
-  onSaved,
-}: {
-  client: ClientRow
-  onClose: () => void
-  onSaved: () => Promise<void>
-}) {
-  const toast = useToast()
-  const [notes, setNotes] = useState(client.internal_notes ?? '')
-  const [savingNotes, setSavingNotes] = useState(false)
-
-  async function saveNotes() {
-    setSavingNotes(true)
-    // internal_notes — admin בלבד (RLS is_admin + trigger 0004 מתיר ל-admin)
-    const { error } = await supabase
-      .from('profiles')
-      .update({ internal_notes: notes.trim() || null })
-      .eq('id', client.id)
-    setSavingNotes(false)
-    if (error) {
-      toast.error('שמירת ההערות נכשלה. אפשר לנסות שוב.')
-      return
-    }
-    toast.success('ההערות נשמרו')
-    await onSaved()
-  }
-
-  const groups = groupBookings(client.bookings)
-
-  return (
-    <Sheet open onClose={onClose} title={client.full_name}>
-      <div className="space-y-5 pb-2">
-        {/* קשר */}
-        <div className="flex flex-wrap gap-2">
-          <a
-            href={`tel:${client.phone}`}
-            className="rounded-full bg-accent-soft px-3 py-1.5 text-sm font-medium text-accent"
-            dir="ltr"
-          >
-            📞 {client.phone}
-          </a>
-          <a
-            href={waLink(client.phone)}
-            target="_blank"
-            rel="noreferrer"
-            className="rounded-full bg-accent-soft px-3 py-1.5 text-sm font-medium text-accent"
-          >
-            וואטסאפ
-          </a>
-          {client.email && (
-            <a
-              href={`mailto:${client.email}`}
-              className="rounded-full bg-surface px-3 py-1.5 text-sm font-medium text-ink"
-              dir="ltr"
-            >
-              {client.email}
-            </a>
-          )}
-        </div>
-
-        {/* הצהרת בריאות */}
-        <div className="rounded-2xl bg-surface p-3">
-          <div className="text-sm font-semibold text-ink">הצהרת בריאות</div>
-          {client.health_declared_at ? (
-            <>
-              <div className="mt-1 text-sm text-muted">
-                הושלמה · {formatDateShort(client.health_declared_at)}
-              </div>
-              {client.health_declaration?.conditions && (
-                <div className="mt-1 text-sm text-ink">
-                  {client.health_declaration.conditions}
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="mt-1 text-sm text-danger">טרם מולאה</div>
-          )}
-        </div>
-
-        <IntakeCard clientId={client.id} />
-
-        {/* הערות פנימיות (admin בלבד) */}
-        <div>
-          <label className="block text-sm font-semibold text-ink">
-            הערות פנימיות{' '}
-            <span className="font-normal text-muted">(נראה לטל בלבד)</span>
-          </label>
-          <textarea
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            rows={3}
-            placeholder="הערות לשימוש פנימי…"
-            className="mt-1.5 w-full rounded-2xl border border-line bg-bg px-4 py-3 text-[15px] text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40"
-          />
-          <Button
-            className="mt-2"
-            size="sm"
-            loading={savingNotes}
-            disabled={notes === (client.internal_notes ?? '')}
-            onClick={saveNotes}
-          >
-            שמירת הערות
-          </Button>
-        </div>
-
-        {/* חבילות / יתרת שיעורים */}
-        <ClientPackages clientId={client.id} />
-
-        <ClientProfessional clientId={client.id} />
-
-        {/* היסטוריית הזמנות */}
-        <div>
-          <div className="mb-2 text-sm font-semibold text-ink">
-            היסטוריית שיעורים
-          </div>
-          {client.bookings.length === 0 ? (
-            <p className="text-sm text-muted">אין עדיין שיעורים.</p>
-          ) : (
-            <div className="space-y-4">
-              {groups.map((g) => (
-                <div key={g.title}>
-                  <div className="mb-1 text-xs font-semibold text-muted">
-                    {g.title}
-                  </div>
-                  <div className="space-y-1.5">
-                    {g.items.map((bk) => (
-                      <HistoryRow key={bk.id} booking={bk} />
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    </Sheet>
-  )
-}
-
-function historyLabel(b: ClientBooking): { text: string; danger: boolean } {
-  if (b.status === 'completed') return { text: 'הושלם', danger: false }
-  if (b.status === 'no_show') return { text: 'אי-הגעה', danger: true }
-  if (b.status === 'cancelled') {
-    if (b.cancellation_type === 'rescheduled') return { text: 'הוזז למועד אחר', danger: false }
-    if (b.cancellation_type === 'late')
-      return { text: 'ביטול מאוחר — חיוב מלא', danger: true }
-    if (b.cancellation_type === 'admin')
-      return { text: 'בוטל על ידי טל', danger: false }
-    return { text: 'בוטל ללא חיוב', danger: false }
-  }
-  return { text: BOOKING_STATUS_LABELS[b.status], danger: false }
-}
-
-function HistoryRow({ booking }: { booking: ClientBooking }) {
-  const label = historyLabel(booking)
-  return (
-    <div className="flex items-center justify-between gap-2 rounded-xl bg-surface px-3 py-2 text-sm">
-      <span className="text-ink">
-        {formatDateShort(booking.date)} ·{' '}
-        {formatTimeRange(booking.start_time, booking.service?.duration_min ?? 50)}
-      </span>
-      <span
-        className={cn(
-          'shrink-0 text-xs',
-          label.danger ? 'font-semibold text-danger' : 'text-muted',
-        )}
-      >
-        {booking.service?.name ?? ''} · {label.text}
-      </span>
-    </div>
-  )
-}
-
-function groupBookings(
-  bookings: ClientBooking[],
-): { title: string; items: ClientBooking[] }[] {
-  const today = israelToday()
-  const pending: ClientBooking[] = []
-  const upcoming: ClientBooking[] = []
-  const past: ClientBooking[] = []
-  const closed: ClientBooking[] = []
-  for (const b of bookings) {
-    if (b.status === 'pending') pending.push(b)
-    else if (b.status === 'approved' && b.date >= today) upcoming.push(b)
-    else if (['approved', 'completed', 'no_show'].includes(b.status)) past.push(b)
-    else closed.push(b)
-  }
-  return [
-    { title: 'ממתינות', items: pending },
-    { title: 'מאושרות / קרובות', items: upcoming },
-    { title: 'שעברו', items: past },
-    { title: 'נדחו / בוטלו', items: closed },
-  ].filter((g) => g.items.length > 0)
 }

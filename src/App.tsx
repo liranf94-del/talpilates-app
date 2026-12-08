@@ -18,6 +18,7 @@ import { AdminPayments } from '@/features/admin/AdminPayments'
 import { AdminRequests } from '@/features/admin/AdminRequests'
 import { AdminCalendar } from '@/features/admin/AdminCalendar'
 import { AdminClients } from '@/features/admin/AdminClients'
+import { ClientPage } from '@/features/admin/ClientPage'
 import { AdminPackages } from '@/features/admin/AdminPackages'
 import { AvailabilityManager } from '@/features/admin/AvailabilityManager'
 import { NoAccess } from '@/features/admin/NoAccess'
@@ -109,6 +110,10 @@ export default function App() {
       <Route
         path="/admin/clients"
         element={requireAdmin(<AdminClients />)}
+      />
+      <Route
+        path="/admin/clients/:id"
+        element={requireAdmin(<ClientPage />)}
       />
       <Route
         path="/admin/packages"
