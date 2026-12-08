@@ -67,7 +67,7 @@ export function HomeScreen() {
   return (
     <AppShell>
       <div className="mx-auto w-full max-w-md space-y-5 px-5 py-6">
-        <h1 className="text-2xl font-extrabold text-ink">
+        <h1 className="sr-only">
           שלום, {profile?.full_name?.split(' ')[0] ?? ''}
         </h1>
 

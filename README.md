@@ -25,6 +25,16 @@ PWA להזמנת שיעורי פילאטיס פרטיים אצל טל הראל. 
 **פריסה נדרשת:** `supabase functions deploy admin-update-booking-status`
 (בלי זה הסימון עובד, אבל ההודעה לא תפרט ניכוי או תשלום). אין מיגרציות בשלב הזה.
 
+## v3 — שלב 3 (בית המתאמנת)
+
+- בית: הודעה מטל בשורה אחת, כרטיס השיעור הקרוב (ביטול, החלפת מועד בוואטסאפ עד שלב 7, ניווט, יומן), הכרטיסייה ושעות פנויות.
+- `/book?service=&location=&slot=<availability id>` קופץ לסיכום (או להצהרת בריאות / כתובת אם חסרות).
+- "ביטול בחינם עד" מחושב ב-`src/lib/cancellation.ts`. שרת: `_shared/time.ts` (שעון ישראל, קיץ וחורף).
+- הוראות הגעה: טל עורכת בהגדרות (`business_private.{oranit,kfar_yona}_directions`, בלי מיגרציה), מוצגות דרך `get-tal-address`. בביקור בית פרטי ההגעה נשמרים בתוך `bookings.notes`.
+
+**פריסה נדרשת, לפני מיזוג:**
+`supabase functions deploy cancel-booking create-booking admin-update-booking-status get-tal-address`
+
 ## סטאק
 
 - **Frontend/PWA:** Vite + React 19 + TypeScript + Tailwind v4 + `vite-plugin-pwa`
