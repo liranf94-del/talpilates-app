@@ -1,25 +1,25 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import type { CalBlock, CalBooking, CalSlot } from '@/hooks/useAdminCalendar'
 import { cn } from '@/lib/cn'
-import { formatTime, WEEKDAYS } from '@/lib/format'
-import { dayMonth, israelToday, weekdayOf } from '@/lib/time'
+import { formatTime } from '@/lib/format'
+import { israelToday, weekdayShort } from '@/lib/time'
 import { LOCATION_LABELS } from '@/lib/types'
 import type { BookingLocation } from '@/lib/types'
-import { servicesText } from './servicesText'
+import { ACTIVE, bookingEndMs } from './MobileDay'
 import { LOCATION_COLOR, statusMeta } from './statusMeta'
 
-const HOUR_PX = 60
+const HOUR_PX = 56
 
 const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
 
-function nowInIsrael(): number {
+function minutesInIsrael(ms: number): number {
   return toMinutes(
     new Intl.DateTimeFormat('en-GB', {
       timeZone: 'Asia/Jerusalem',
       hourCycle: 'h23',
       hour: '2-digit',
       minute: '2-digit',
-    }).format(new Date()),
+    }).format(new Date(ms)),
   )
 }
 
@@ -53,28 +53,46 @@ function withLanes(items: Item[]) {
   return out
 }
 
-/** תצוגה שבועית למחשב. ב-RTL העמודה הראשונה (ראשון) בימין. */
+export function LocationLegend() {
+  return (
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+      {(['tal_kfar_yona', 'tal_oranit', 'client_home'] as BookingLocation[]).map((mode) => (
+        <span key={mode} className="flex items-center gap-1.5">
+          <span className={cn('h-2.5 w-2.5 rounded-full', LOCATION_COLOR[mode].dot)} />
+          {LOCATION_LABELS[mode].replace('אצל טל ב', '')}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+/** תצוגה שבועית למחשב. ב-RTL העמודה הראשונה (ראשון) בימין. גלילה פנימית, כותרת ימים קבועה. */
 export function WeekGrid({
   days,
   bookings,
   slots,
   blockOf,
+  selectedDate,
   selectedId,
+  now,
+  onDay,
   onSelect,
+  onSlot,
 }: {
   days: string[]
   bookings: CalBooking[]
   slots: CalSlot[]
   blockOf: (date: string) => CalBlock | undefined
+  selectedDate: string
   selectedId: string | null
+  now: number
+  onDay: (date: string) => void
   onSelect: (booking: CalBooking) => void
+  onSlot: (slot: CalSlot) => void
 }) {
-  const [now, setNow] = useState(nowInIsrael)
-  useEffect(() => {
-    const timer = setInterval(() => setNow(nowInIsrael()), 60_000)
-    return () => clearInterval(timer)
-  }, [])
   const today = israelToday()
+  const nowMin = minutesInIsrael(now)
+  const scroller = useRef<HTMLDivElement>(null)
 
   const byDay = days.map((date) => [
     ...bookings
@@ -88,107 +106,163 @@ export function WeekGrid({
       .map((s): Item => ({ key: s.id, start: toMinutes(s.start_time), end: toMinutes(s.end_time), slot: s })),
   ])
   const all = byDay.flat()
-  const first = Math.floor(Math.min(8 * 60, ...all.map((i) => i.start)) / 60)
-  const last = Math.ceil(Math.max(20 * 60, ...all.map((i) => i.end)) / 60)
+  const first = Math.floor(Math.min(7 * 60, ...all.map((i) => i.start)) / 60)
+  const last = Math.ceil(Math.max(21 * 60, ...all.map((i) => i.end)) / 60)
   const hours = Array.from({ length: last - first }, (_, i) => first + i)
   const top = (minutes: number) => ((minutes - first * 60) / 60) * HOUR_PX
-  const columns = 'grid grid-cols-[3rem_repeat(7,minmax(0,1fr))]'
+  const columns = 'grid grid-cols-[3.25rem_repeat(7,minmax(0,1fr))]'
+
+  // פותחים קרוב לשיעור הראשון בשבוע (או לעכשיו, בשבוע הנוכחי), לא בשמונה בבוקר
+  const firstBusy = Math.min(
+    ...bookings.filter((b) => ACTIVE.includes(b.status)).map((b) => toMinutes(b.start_time)),
+    ...(days.includes(today) ? [nowMin] : []),
+  )
+  const anchor = Number.isFinite(firstBusy) ? firstBusy : 8 * 60
+  const scrollTop = Math.max(0, top(anchor) - HOUR_PX)
+  const week = days[0]
+  useEffect(() => {
+    scroller.current?.scrollTo({ top: scrollTop })
+  }, [week, scrollTop])
 
   return (
-    <div>
-      <div className="mb-2 flex gap-4 text-xs text-muted">
-        {(['tal_kfar_yona', 'tal_oranit', 'client_home'] as BookingLocation[]).map((mode) => (
-          <span key={mode} className="flex items-center gap-1.5">
-            <span className={cn('h-2.5 w-2.5 rounded-full', LOCATION_COLOR[mode].dot)} />
-            {LOCATION_LABELS[mode]}
-          </span>
-        ))}
+    <div
+      ref={scroller}
+      className="max-h-[calc(100dvh-11rem)] overflow-y-auto rounded-[var(--radius-card)] border border-line bg-card"
+    >
+      <div className={cn(columns, 'sticky top-0 z-20 border-b border-line bg-card')}>
+        <span />
+        {days.map((date) => {
+          const list = bookings.filter((b) => b.date === date && ACTIVE.includes(b.status))
+          const free = slots.filter((s) => s.date === date && s.status === 'open').length
+          const block = blockOf(date)
+          return (
+            <button
+              key={date}
+              type="button"
+              onClick={() => onDay(date)}
+              className={cn(
+                'border-r border-line px-1 py-2 text-center',
+                date === selectedDate && 'bg-surface',
+                date < today && 'text-muted',
+              )}
+            >
+              <div className="text-xs">{weekdayShort(date)}</div>
+              <div
+                className={cn(
+                  'num mx-auto grid h-8 w-8 place-items-center rounded-full text-[17px]',
+                  date === today && 'bg-black text-white',
+                )}
+              >
+                {Number(date.slice(8))}
+              </div>
+              <div className="truncate text-[11px] text-muted">
+                {block
+                  ? block.reason || 'לא זמינה'
+                  : list.length || free
+                    ? [list.length && `${list.length} שיעורים`, free && `${free} פנויים`].filter(Boolean).join(' · ')
+                    : '—'}
+              </div>
+            </button>
+          )
+        })}
       </div>
 
-      <div className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-card">
-        <div className={cn(columns, 'border-b border-line')}>
-          <span />
-          {days.map((date) => (
-            <div key={date} className={cn('border-r border-line py-2 text-center', date === today && 'text-accent')}>
-              <div className="text-xs">{`יום ${WEEKDAYS[weekdayOf(date)]}`}</div>
-              <div className="num text-sm">{dayMonth(date)}</div>
-              {blockOf(date) && (
-                <div className="truncate px-1 text-xs text-muted">{blockOf(date)?.reason || 'לא זמינה'}</div>
-              )}
+      <div className={columns}>
+        <div>
+          {hours.map((h) => (
+            <div key={h} className="num -mt-2 pt-0 text-center text-[11px] text-muted" style={{ height: HOUR_PX }}>
+              {h > first && `${String(h).padStart(2, '0')}:00`}
             </div>
           ))}
         </div>
-
-        <div className={columns}>
-          <div>
+        {days.map((date, i) => (
+          <div
+            key={date}
+            className={cn(
+              'relative border-r border-line',
+              blockOf(date)
+                ? 'bg-[repeating-linear-gradient(135deg,#f2f1ee_0_6px,transparent_6px_12px)]'
+                : date < today && 'bg-page/60',
+            )}
+            style={{ height: hours.length * HOUR_PX }}
+          >
             {hours.map((h) => (
-              <div key={h} className="num pt-0.5 text-center text-xs text-muted" style={{ height: HOUR_PX }}>
-                {h}:00
-              </div>
+              <div key={h} className="border-b border-line/70" style={{ height: HOUR_PX }} />
             ))}
-          </div>
-          {days.map((date, i) => (
-            <div
-              key={date}
-              className={cn('relative border-r border-line', blockOf(date) && 'bg-surface')}
-              style={{ height: hours.length * HOUR_PX }}
-            >
-              {hours.map((h) => (
-                <div key={h} className="border-b border-line" style={{ height: HOUR_PX }} />
-              ))}
 
-              {withLanes(byDay[i]).map((item) => {
-                const style = {
-                  top: top(item.start),
-                  height: Math.max(top(item.end) - top(item.start), 28),
-                  right: `${(item.lane / item.lanes) * 100}%`,
-                  width: `${100 / item.lanes}%`,
-                }
-                const b = item.booking
-                if (!b)
-                  return (
-                    <div key={item.key} className="absolute p-0.5" style={style}>
-                      <div className="h-full overflow-hidden rounded-lg border border-dashed border-muted/50 px-1.5 text-xs text-muted">
-                        <span className="num">{formatTime(item.slot!.start_time)}</span> פנוי
-                        <div className="truncate">{servicesText(item.slot!.allowed_services)}</div>
-                      </div>
-                    </div>
-                  )
-                const meta = statusMeta(b)
+            {withLanes(byDay[i]).map((item) => {
+              const style = {
+                top: top(item.start),
+                height: Math.max(top(item.end) - top(item.start), 30),
+                right: `${(item.lane / item.lanes) * 100}%`,
+                width: `${100 / item.lanes}%`,
+              }
+              const s = item.slot
+              if (s) {
+                const closed = s.status === 'blocked'
                 return (
                   <div key={item.key} className="absolute p-0.5" style={style}>
                     <button
                       type="button"
-                      onClick={() => onSelect(b)}
-                      aria-label={`${formatTime(b.start_time)} ${b.client?.full_name ?? 'לקוחה'}, ${meta.label}`}
+                      onClick={() => onSlot(s)}
                       className={cn(
-                        'block h-full w-full overflow-hidden rounded-lg border border-r-4 px-1.5 text-right text-xs',
-                        meta.container,
-                        LOCATION_COLOR[b.location_mode].border,
-                        selectedId === b.id && 'ring-2 ring-black',
+                        'h-full w-full overflow-hidden rounded-lg px-1.5 text-right text-[11px] text-muted transition-colors',
+                        closed
+                          ? 'bg-[repeating-linear-gradient(135deg,#eceae5_0_4px,transparent_4px_8px)] hover:bg-surface'
+                          : 'border border-dashed border-line hover:border-black hover:text-ink',
                       )}
                     >
-                      <div className="truncate font-bold">
-                        <span className="num">{formatTime(b.start_time)}</span> {b.client?.full_name ?? 'לקוחה'}
-                      </div>
-                      <div className="truncate text-muted">
-                        {b.status === 'approved' ? (b.service?.name ?? '') : meta.label}
-                      </div>
+                      <span className="num">{formatTime(s.start_time)}</span>{' '}
+                      {closed ? (s.calendar_busy ? 'Google' : 'סגור') : 'פנוי'}
                     </button>
                   </div>
                 )
-              })}
+              }
+              const b = item.booking!
+              const meta = statusMeta(b)
+              const live = ACTIVE.includes(b.status)
+              const toMark = b.status === 'approved' && bookingEndMs(b) <= now
+              return (
+                <div key={item.key} className="absolute z-10 p-0.5" style={style}>
+                  <button
+                    type="button"
+                    onClick={() => onSelect(b)}
+                    aria-label={`${formatTime(b.start_time)} ${b.client?.full_name ?? 'לקוחה'}, ${toMark ? 'לסמן' : meta.label}`}
+                    className={cn(
+                      'block h-full w-full overflow-hidden rounded-lg border border-r-4 px-1.5 py-0.5 text-right text-xs shadow-[var(--shadow-soft)]',
+                      meta.container,
+                      LOCATION_COLOR[b.location_mode].border,
+                      !live && 'opacity-60',
+                      selectedId === b.id && 'ring-2 ring-black ring-offset-1',
+                    )}
+                  >
+                    <div className={cn('truncate font-bold', b.status === 'cancelled' && 'line-through')}>
+                      {b.client?.full_name ?? 'לקוחה'}
+                    </div>
+                    <div className="truncate text-muted">
+                      <span className="num">{formatTime(b.start_time)}</span>
+                      {' · '}
+                      {toMark ? (
+                        <span className="font-bold text-warn">לסמן</span>
+                      ) : b.status === 'approved' ? (
+                        b.service?.name.replace('פילאטיס ', '')
+                      ) : (
+                        meta.short
+                      )}
+                    </div>
+                  </button>
+                </div>
+              )
+            })}
 
-              {date === today && now >= first * 60 && now <= last * 60 && (
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-x-0 border-t-2 border-danger"
-                  style={{ top: top(now) }}
-                />
-              )}
-            </div>
-          ))}
-        </div>
+            {date === today && nowMin >= first * 60 && nowMin <= last * 60 && (
+              <div aria-hidden className="pointer-events-none absolute inset-x-0 z-10" style={{ top: top(nowMin) }}>
+                <i className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-black" />
+                <div className="border-t-2 border-black" />
+              </div>
+            )}
+          </div>
+        ))}
       </div>
     </div>
   )
