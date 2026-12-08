@@ -42,3 +42,10 @@ export function israelTimeMs(ymd: string, time: string): number {
   const shown = Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`)
   return utc - (shown - utc)
 }
+
+/** מי שנולדה ב-29.2 חוגגת ב-28.2 בשנה רגילה (כמו ב-send-reminders). */
+export function isBirthday(birth: string, today: string): boolean {
+  const md = birth.slice(5)
+  if (md === today.slice(5)) return true
+  return md === '02-29' && today.slice(5) === '02-28' && addDays(today, 1).slice(5) === '03-01'
+}

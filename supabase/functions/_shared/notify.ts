@@ -12,14 +12,14 @@ async function sendEmail(
   to: string,
   subject: string,
   html: string,
-): Promise<void> {
+): Promise<boolean> {
   const apiKey = Deno.env.get('RESEND_API_KEY')
   const from = Deno.env.get('NOTIFICATION_FROM_EMAIL')
   if (!apiKey || !from || !to) {
     console.log(
       `[notify] מדלג על מייל "${subject}" — חסר RESEND_API_KEY/NOTIFICATION_FROM_EMAIL/נמען`,
     )
-    return
+    return false
   }
   try {
     const res = await fetch('https://api.resend.com/emails', {
@@ -37,9 +37,11 @@ async function sendEmail(
         await res.text().catch(() => ''),
       )
     }
+    return res.ok
   } catch (err) {
     // לעולם לא להפיל את הפעולה הקוראת — רק לוג בשרת
     console.error('[notify] שגיאת שליחת מייל:', err)
+    return false
   }
 }
 
@@ -344,6 +346,57 @@ export async function sendDayCancelledToClient(
       `עדכון לגבי השיעור${data.clientName ? `, ${data.clientName}` : ''}`,
       'השיעור בוטל על ידי טל.',
       body,
+    ),
+  )
+}
+
+// ============================================================================
+// ללקוחה — תזכורת לפני שיעור (בלי כתובת) וחידוש כרטיסייה
+// ============================================================================
+export interface LessonReminderEmail {
+  clientName: string
+  serviceName: string
+  when: string // "מחר" | "היום"
+  dateText: string
+  timeText: string
+  locationText: string
+  myLessonsUrl: string
+}
+
+export function sendLessonReminderEmail(
+  to: string,
+  data: LessonReminderEmail,
+): Promise<boolean> {
+  const body =
+    table(
+      row('שירות', data.serviceName) +
+        row('תאריך', data.dateText) +
+        row('שעה', data.timeText) +
+        row('מיקום', data.locationText),
+    ) + cta(data.myLessonsUrl, 'צפייה בשיעור או שינוי מועד')
+  const subject = `תזכורת: שיעור ${data.when} ב-${data.timeText}`
+  return sendEmail(
+    to,
+    subject,
+    shell(
+      `נתראה ${data.when}${data.clientName ? `, ${data.clientName}` : ''}`,
+      'תזכורת לשיעור הקרוב שלך.',
+      body,
+    ),
+  )
+}
+
+export function sendCardRenewalEmail(
+  to: string,
+  data: { clientName: string; packageUrl: string },
+): Promise<boolean> {
+  return sendEmail(
+    to,
+    'נשאר מפגש אחד בכרטיסייה',
+    shell(
+      `נשאר לך מפגש אחד${data.clientName ? `, ${data.clientName}` : ''}`,
+      'אפשר לחדש את הכרטיסייה באפליקציה.',
+      cta(data.packageUrl, 'לחבילות'),
     ),
   )
 }

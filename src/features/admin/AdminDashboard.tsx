@@ -48,7 +48,7 @@ function countdown(l: DashLesson, now: number): string | null {
 
 interface Todo {
   key: string
-  kind: 'charge' | 'mark' | 'request' | 'health' | 'horizon' | 'card'
+  kind: 'charge' | 'mark' | 'request' | 'health' | 'horizon' | 'card' | 'birthday' | 'absent'
   label: string
   /** נוסח קצר לפס "לטיפול" */
   short: string
@@ -152,6 +152,33 @@ export function AdminDashboard() {
             )
           else navigate('/admin/packages')
         },
+      })
+    }
+    // טיוטה בוואטסאפ: טל עורכת ושולחת בעצמה
+    const draft = (phone: string | null, text: string) => {
+      const to = normalizeILPhone(phone)
+      if (to) window.open(waHref(to, text), '_blank', 'noopener')
+      else navigate('/admin/clients')
+    }
+    for (const p of d.birthdays) {
+      const name = p.full_name.split(' ')[0]
+      list.push({
+        key: `b-${p.id}`,
+        kind: 'birthday',
+        label: `יום הולדת היום · ${name}`,
+        short: `יום הולדת ל${name}`,
+        onClick: () => draft(p.phone, `${name}, יום הולדת שמח! 🎂 שתהיה שנה של בריאות ותנועה.`),
+      })
+    }
+    for (const p of d.absent) {
+      const name = p.full_name.split(' ')[0]
+      list.push({
+        key: `a-${p.id}`,
+        kind: 'absent',
+        label: `לא הגיעה מאז ${dayMonth(p.lastVisit)} · ${name}`,
+        short: `${name} לא קבעה`,
+        onClick: () =>
+          draft(p.phone, `היי ${name}, מזמן לא התראינו. רוצה לקבוע שיעור? ${window.location.origin}/book`),
       })
     }
     if (!d.openUntil || d.openUntil < addDays(israelToday(), HORIZON_DAYS))

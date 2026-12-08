@@ -46,6 +46,8 @@ export interface Profile {
   health_declaration: HealthDeclaration | null
   health_declared_at: string | null
   internal_notes: string | null
+  birth_date?: string | null
+  notify_prefs?: { push?: boolean; email?: boolean } | null
   role?: 'client' | 'admin'
   created_at: string
 }

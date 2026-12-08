@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
+import { NotificationsCard } from '@/components/NotificationsCard'
 import { Button, Card, Input, Skeleton, useToast } from '@/components/ui'
 import { useAuth } from '@/hooks/useAuth'
 import { supabase } from '@/lib/supabase'
+import { israelToday } from '@/lib/time'
 import type { HealthDeclaration } from '@/lib/types'
 
 const PRIVACY_URL = 'https://www.talpilates.co.il/privacy-policy'
@@ -47,9 +49,18 @@ export function Profile() {
           fullNameInit={profile.full_name}
           phoneInit={profile.phone}
           email={profile.email ?? session.user.email ?? ''}
+          birthDateInit={profile.birth_date ?? ''}
           onSaved={refreshProfile}
           toastSuccess={() => toast.success('הפרטים נשמרו')}
           toastError={() => toast.error('שמירה נכשלה. אפשר לנסות שוב.')}
+        />
+
+        <NotificationsCard className="mt-6" />
+
+        <EmailReminders
+          userId={session.user.id}
+          prefs={profile.notify_prefs ?? {}}
+          onSaved={refreshProfile}
         />
 
         <HealthSection
@@ -97,6 +108,7 @@ function PersonalDetails({
   fullNameInit,
   phoneInit,
   email,
+  birthDateInit,
   onSaved,
   toastSuccess,
   toastError,
@@ -105,16 +117,19 @@ function PersonalDetails({
   fullNameInit: string
   phoneInit: string
   email: string
+  birthDateInit: string
   onSaved: () => Promise<void>
   toastSuccess: () => void
   toastError: () => void
 }) {
   const [fullName, setFullName] = useState(fullNameInit)
   const [phone, setPhone] = useState(phoneInit)
+  const [birthDate, setBirthDate] = useState(birthDateInit)
   const [errors, setErrors] = useState<{ name?: string; phone?: string }>({})
   const [saving, setSaving] = useState(false)
 
-  const dirty = fullName !== fullNameInit || phone !== phoneInit
+  const dirty =
+    fullName !== fullNameInit || phone !== phoneInit || birthDate !== birthDateInit
 
   async function save() {
     const next: typeof errors = {}
@@ -128,7 +143,12 @@ function PersonalDetails({
     // נשלחים רק שדות מותרים — לא role / internal_notes (מוגן גם ע"י trigger 0004)
     const { error } = await supabase
       .from('profiles')
-      .update({ full_name: fullName.trim(), phone: phone.replace(/[-\s]/g, '') })
+      .update({
+        full_name: fullName.trim(),
+        phone: phone.replace(/[-\s]/g, ''),
+        // רק כשהשתנה, כדי ששמירה רגילה לא תלויה בעמודה החדשה
+        ...(birthDate !== birthDateInit && { birth_date: birthDate || null }),
+      })
       .eq('id', userId)
     setSaving(false)
     if (error) {
@@ -161,6 +181,14 @@ function PersonalDetails({
           error={errors.phone}
         />
         <Input
+          label="תאריך לידה (לא חובה)"
+          type="date"
+          min="1920-01-01"
+          max={israelToday()}
+          value={birthDate}
+          onChange={(e) => setBirthDate(e.target.value)}
+        />
+        <Input
           label="אימייל"
           value={email}
           dir="ltr"
@@ -179,6 +207,51 @@ function PersonalDetails({
           שמירת שינויים
         </Button>
       </div>
+    </Card>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// תזכורות במייל — אפשר לכבות
+// ---------------------------------------------------------------------------
+function EmailReminders({
+  userId,
+  prefs,
+  onSaved,
+}: {
+  userId: string
+  prefs: { push?: boolean; email?: boolean }
+  onSaved: () => Promise<void>
+}) {
+  const toast = useToast()
+  const [saving, setSaving] = useState(false)
+
+  async function toggle(email: boolean) {
+    setSaving(true)
+    const { error } = await supabase
+      .from('profiles')
+      .update({ notify_prefs: { ...prefs, email } })
+      .eq('id', userId)
+    if (error) toast.error('שמירה נכשלה. אפשר לנסות שוב.')
+    else {
+      await onSaved()
+      toast.success('נשמר')
+    }
+    setSaving(false)
+  }
+
+  return (
+    <Card className="mt-6">
+      <label className="flex min-h-11 items-center justify-between gap-3 text-sm font-medium text-ink">
+        תזכורות גם במייל
+        <input
+          type="checkbox"
+          checked={prefs.email !== false}
+          disabled={saving}
+          onChange={(e) => void toggle(e.target.checked)}
+          className="h-5 w-5 accent-[var(--color-accent)]"
+        />
+      </label>
     </Card>
   )
 }
