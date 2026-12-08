@@ -65,6 +65,8 @@ export interface DashboardData {
   followUps: { id: string; note: string | null; client: DashClient | null }[]
   /** "הביאי חברה" ובקשת ביקורת */
   growth: GrowthTodo[]
+  /** שיעורים שנקבעו במועד שחופף לאירוע ביומן Google */
+  conflicts: { id: string; date: string; start_time: string; client: { full_name: string } | null }[]
   reviewUrl: string | null
 }
 
@@ -143,6 +145,11 @@ async function fetchDashboard(): Promise<DashboardData> {
     supabase.rpc('growth_todos'),
     supabase.from('settings').select('value').eq('key', 'google_review_url').maybeSingle(),
   ])
+  // נפרד: לפני מיגרציה 0024 העמודה לא קיימת
+  const conflictRes = await supabase.from('bookings')
+    .select('id, date, start_time, client:profiles(full_name), slot:availability!inner(calendar_busy)')
+    .eq('status', 'approved').gte('date', today).eq('slot.calendar_busy', true)
+    .order('date').order('start_time')
   const reviewValue = (reviewRes.data as { value: unknown } | null)?.value
 
   const [approvedRes, doneRes, requestsRes, plansRes, chargesRes, cardsRes, lastRes, weekRes, visitsRes] = results
@@ -188,6 +195,7 @@ async function fetchDashboard(): Promise<DashboardData> {
 
   return {
     now,
+    conflicts: (conflictRes.data ?? []) as unknown as DashboardData['conflicts'],
     growth: (growthRes.data ?? []) as GrowthTodo[],
     reviewUrl: typeof reviewValue === 'string' && reviewValue ? reviewValue : null,
     followUps: (followRes.data ?? []) as unknown as DashboardData['followUps'],

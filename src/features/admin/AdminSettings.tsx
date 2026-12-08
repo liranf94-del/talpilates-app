@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
 import { Button, Card } from '@/components/ui'
 import { ArrivalSettings } from './ArrivalSettings'
+import { BusyCalendarSettings } from './BusyCalendarSettings'
 import { GrowthSettings } from './GrowthSettings'
 import { ReminderSettings } from './ReminderSettings'
 import { NotificationsCard } from '@/components/NotificationsCard'
@@ -34,6 +35,7 @@ export function AdminSettings() {
         <NotificationsCard className="mt-4" />
         <ReminderSettings />
         <ArrivalSettings />
+        <BusyCalendarSettings />
         <GrowthSettings />
       </div>
     </AppShell>
