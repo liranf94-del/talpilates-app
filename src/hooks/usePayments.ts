@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { memoGet, memoSet } from '@/lib/memo'
 import type { PaymentMethod, PaymentRecord } from '@/lib/types'
 
 // ---------------------------------------------------------------------------
 // פנקס התשלומים (payment_records). כתיבה: אדמין בלבד (RLS) — רישום בלבד,
-// בלי תנועת כסף. ⚠️ בלי embedding ל-profiles (שני FK: client_id + created_by)
-// — שולפים שטוח ומרכיבים ידנית, כמו ב-plan_requests.
+// בלי תנועת כסף. ל-profiles יש שני FK (client_id + created_by), לכן ה-embed
+// נוקב בשם ה-FK.
 // ---------------------------------------------------------------------------
 
 export interface AdminPaymentRecord extends PaymentRecord {
@@ -15,79 +16,29 @@ export interface AdminPaymentRecord extends PaymentRecord {
 }
 
 export function useAdminPayments() {
-  const [payments, setPayments] = useState<AdminPaymentRecord[] | null>(null)
+  const [payments, setPayments] = useState<AdminPaymentRecord[] | null>(() => memoGet('admin-payments'))
 
   const load = useCallback(async () => {
-    const { data: rows } = await supabase
+    // קריאה אחת עם embed (FK מפורש ל-profiles, כי יש שניים: client_id ו-created_by)
+    const { data: rows, error } = await supabase
       .from('payment_records')
-      .select('*')
+      .select(
+        '*, client:profiles!payment_records_client_id_fkey(full_name, phone),' +
+          ' booking:bookings(date, service:services(name)),' +
+          ' plan_request:plan_requests(plan:plans(title))',
+      )
       .order('created_at', { ascending: false })
-    const list = (rows as PaymentRecord[]) ?? []
-
-    const clientIds = [...new Set(list.map((r) => r.client_id))]
-    const bookingIds = [
-      ...new Set(list.map((r) => r.booking_id).filter(Boolean)),
-    ] as string[]
-    const requestIds = [
-      ...new Set(list.map((r) => r.plan_request_id).filter(Boolean)),
-    ] as string[]
-    const [clientsRes, bookingsRes, requestsRes] = await Promise.all([
-      clientIds.length
-        ? supabase
-            .from('profiles')
-            .select('id, full_name, phone')
-            .in('id', clientIds)
-        : Promise.resolve({ data: [] }),
-      bookingIds.length
-        ? supabase
-            .from('bookings')
-            .select('id, date, service:services(name)')
-            .in('id', bookingIds)
-        : Promise.resolve({ data: [] }),
-      // שם המסלול לחיובי חבילה/מנוי (plan_requests → plans: FK יחיד, embedding בטוח)
-      requestIds.length
-        ? supabase
-            .from('plan_requests')
-            .select('id, plan:plans(title)')
-            .in('id', requestIds)
-        : Promise.resolve({ data: [] }),
-    ])
-    const clientById = new Map(
-      (
-        (clientsRes.data as {
-          id: string
-          full_name: string
-          phone: string | null
-        }[]) ?? []
-      ).map((c) => [c.id, c]),
-    )
-    const bookingById = new Map(
-      (
-        (bookingsRes.data as unknown as {
-          id: string
-          date: string
-          service: { name: string } | null
-        }[]) ?? []
-      ).map((b) => [b.id, b]),
-    )
-    const planTitleByRequestId = new Map(
-      (
-        (requestsRes.data as unknown as {
-          id: string
-          plan: { title: string } | null
-        }[]) ?? []
-      ).map((r) => [r.id, r.plan?.title ?? null]),
-    )
-
+    if (error) return
+    const list = (rows ?? []) as unknown as (PaymentRecord & {
+      client: AdminPaymentRecord['client']
+      booking: AdminPaymentRecord['booking']
+      plan_request: { plan: { title: string } | null } | null
+    })[]
     setPayments(
-      list.map((r) => ({
-        ...r,
-        client: clientById.get(r.client_id) ?? null,
-        booking: r.booking_id ? (bookingById.get(r.booking_id) ?? null) : null,
-        plan_title: r.plan_request_id
-          ? (planTitleByRequestId.get(r.plan_request_id) ?? null)
-          : null,
-      })),
+      memoSet(
+        'admin-payments',
+        list.map(({ plan_request, ...r }) => ({ ...r, plan_title: plan_request?.plan?.title ?? null })),
+      ),
     )
   }, [])
 

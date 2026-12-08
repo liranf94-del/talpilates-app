@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { memoGet, memoSet } from '@/lib/memo'
 import type { BookingLocation, BookingStatus, ServiceSlug } from '@/lib/types'
 
 export interface MyBooking {
@@ -22,7 +23,7 @@ export interface MyBooking {
  * השורות של auth.uid() — אין צורך לסנן בצד הלקוח.
  */
 export function useMyBookings() {
-  const [bookings, setBookings] = useState<MyBooking[] | null>(null)
+  const [bookings, setBookings] = useState<MyBooking[] | null>(() => memoGet('my-bookings'))
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -39,7 +40,7 @@ export function useMyBookings() {
       return
     }
     setError(null)
-    setBookings((data as unknown as MyBooking[]) ?? [])
+    setBookings(memoSet('my-bookings', (data as unknown as MyBooking[]) ?? []))
   }, [])
 
   useEffect(() => {

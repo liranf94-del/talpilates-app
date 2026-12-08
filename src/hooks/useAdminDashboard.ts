@@ -114,6 +114,33 @@ async function fetchDashboard(): Promise<DashboardData> {
   const now = Date.now()
   const yearAgo = now - 365 * 86_400_000
 
+  const month = `${today.slice(0, 7)}-01`
+  const prevMonth = `${addDays(month, -1).slice(0, 7)}-01`
+  const monthStart = israelTimeMs(month, '00:00')
+  const prevStart = new Date(israelTimeMs(prevMonth, '00:00')).toISOString()
+
+  // הכל בסבב אחד: כל קריאה לשרת לוקחת ~400ms, אז לא מחכים אחת לשנייה
+  const extras = Promise.all([
+    supabase.from('profiles')
+      .select('id, full_name, phone, birth_date')
+      .eq('role', 'client').not('birth_date', 'is', null),
+    supabase.from('follow_ups')
+      .select('id, note, client:profiles(id, full_name, phone)')
+      .is('done_at', null).lte('due_date', today).order('due_date'),
+    supabase.rpc('growth_todos'),
+    supabase.from('settings').select('value').eq('key', 'google_review_url').maybeSingle(),
+    supabase.from('bookings')
+      .select('id, date, start_time, client:profiles(full_name), slot:availability!inner(calendar_busy)')
+      .eq('status', 'approved').gte('date', today).eq('slot.calendar_busy', true)
+      .order('date').order('start_time'),
+    supabase.from('payment_records').select('amount_ils, paid_at').eq('status', 'paid').gte('paid_at', prevStart),
+    supabase.from('clinic_lessons').select('starts_at, lessons, amount_ils').gte('starts_at', prevStart),
+    supabase.from('bookings').select('status').in('status', ['completed', 'cancelled'])
+      .gte('date', month).lte('date', today),
+    supabase.from('profiles').select('*', { count: 'exact', head: true })
+      .eq('role', 'client').gte('created_at', new Date(monthStart).toISOString()),
+  ])
+
   const results = await Promise.all([
     // כל המאושרים עד היום (לסימון) וכל מה שקדימה
     supabase.from('bookings').select(SELECT).eq('status', 'approved')
@@ -141,26 +168,7 @@ async function fetchDashboard(): Promise<DashboardData> {
   ])
   const failed = results.find((r) => r.error)
   if (failed) throw failed.error
-  // נפרד: לפני מיגרציה 0020 העמודה לא קיימת, והדשבורד צריך לעבוד גם אז
-  const birthRes = await supabase.from('profiles')
-    .select('id, full_name, phone, birth_date')
-    .eq('role', 'client').not('birth_date', 'is', null)
-
-  // נפרד: לפני מיגרציה 0022 הטבלה לא קיימת
-  const followRes = await supabase.from('follow_ups')
-    .select('id, note, client:profiles(id, full_name, phone)')
-    .is('done_at', null).lte('due_date', today).order('due_date')
-
-  // נפרד: לפני מיגרציה 0023 הפונקציה לא קיימת
-  const [growthRes, reviewRes] = await Promise.all([
-    supabase.rpc('growth_todos'),
-    supabase.from('settings').select('value').eq('key', 'google_review_url').maybeSingle(),
-  ])
-  // נפרד: לפני מיגרציה 0024 העמודה לא קיימת
-  const conflictRes = await supabase.from('bookings')
-    .select('id, date, start_time, client:profiles(full_name), slot:availability!inner(calendar_busy)')
-    .eq('status', 'approved').gte('date', today).eq('slot.calendar_busy', true)
-    .order('date').order('start_time')
+  const [birthRes, followRes, growthRes, reviewRes, conflictRes, paidRes, clinicRes, monthRes, newRes] = await extras
   const reviewValue = (reviewRes.data as { value: unknown } | null)?.value
 
   const [approvedRes, doneRes, requestsRes, plansRes, chargesRes, cardsRes, lastRes, weekRes, visitsRes] = results
@@ -177,27 +185,14 @@ async function fetchDashboard(): Promise<DashboardData> {
   const open = slots.filter((s) => s.status === 'open')
   const next = approved.find((l) => lessonEnd(l) > now) ?? null
 
-  // נפרד: מידע משלים, כשל כאן לא מפיל את הדשבורד
-  const month = `${today.slice(0, 7)}-01`
-  const prevMonth = `${addDays(month, -1).slice(0, 7)}-01`
-  const monthStart = israelTimeMs(month, '00:00')
-  const prevStart = new Date(israelTimeMs(prevMonth, '00:00')).toISOString()
-  const [paidRes, clinicRes, monthRes, newRes, intakeRes, noteRes] = await Promise.all([
-    supabase.from('payment_records').select('amount_ils, paid_at').eq('status', 'paid').gte('paid_at', prevStart),
-    // לפני מיגרציה 0025 הטבלה לא קיימת, ואז אין הכנסות מקליניקות
-    supabase.from('clinic_lessons').select('starts_at, lessons, amount_ils').gte('starts_at', prevStart),
-    supabase.from('bookings').select('status').in('status', ['completed', 'cancelled'])
-      .gte('date', month).lte('date', today),
-    supabase.from('profiles').select('*', { count: 'exact', head: true })
-      .eq('role', 'client').gte('created_at', new Date(monthStart).toISOString()),
-    next
-      ? supabase.from('intake_answers').select('injuries').eq('client_id', next.client_id).limit(1)
-      : null,
-    next
-      ? supabase.from('session_notes').select('body').eq('client_id', next.client_id)
-          .order('created_at', { ascending: false }).limit(1)
-      : null,
-  ])
+  // רק זה תלוי בשיעור הבא, אז הוא בסבב שני וקצר
+  const [intakeRes, noteRes] = next
+    ? await Promise.all([
+        supabase.from('intake_answers').select('injuries').eq('client_id', next.client_id).limit(1),
+        supabase.from('session_notes').select('body').eq('client_id', next.client_id)
+          .order('created_at', { ascending: false }).limit(1),
+      ])
+    : [null, null]
   const sum = (rows: { amount_ils: number }[]) => rows.reduce((t, r) => t + Number(r.amount_ils), 0)
   const paid = (paidRes.data ?? []) as { amount_ils: number; paid_at: string }[]
   const clinic = (clinicRes.data ?? []) as { starts_at: string; lessons: number; amount_ils: number }[]
@@ -315,13 +310,17 @@ async function fetchDashboard(): Promise<DashboardData> {
 }
 
 /** נתוני הדשבורד של טל. קריאות ישירות (admin רואה הכל דרך RLS). */
+let lastDashboard: DashboardData | null = null
+
 export function useAdminDashboard() {
-  const [data, setData] = useState<DashboardData | null>(null)
+  // חזרה לדשבורד: מציגים מיד את מה שנטען, ומרעננים ברקע
+  const [data, setData] = useState<DashboardData | null>(lastDashboard)
   const [failed, setFailed] = useState(false)
 
   const load = useCallback(async () => {
     try {
-      setData(await fetchDashboard())
+      lastDashboard = await fetchDashboard()
+      setData(lastDashboard)
       setFailed(false)
     } catch {
       setFailed(true)

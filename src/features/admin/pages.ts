@@ -1,0 +1,12 @@
+// כל מסכי הניהול בקובץ אחד שנטען רק אצל טל, כדי שלקוחות לא יורידו אותם
+export { AdminDashboard } from './AdminDashboard'
+export { AdminAnnouncements } from './AdminAnnouncements'
+export { AdminPayments } from './AdminPayments'
+export { AdminRequests } from './AdminRequests'
+export { AdminCalendar } from './AdminCalendar'
+export { AdminClients } from './AdminClients'
+export { ClientPage } from './ClientPage'
+export { AdminPackages } from './AdminPackages'
+export { AvailabilityManager } from './AvailabilityManager'
+export { AdminReport } from './AdminReport'
+export { AdminSettings } from './AdminSettings'

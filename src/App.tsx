@@ -1,5 +1,5 @@
 import { Routes, Route, Navigate, useLocation, useSearchParams } from 'react-router-dom'
-import { useEffect } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { useAuth } from '@/hooks/useAuth'
 import { LoginScreen } from '@/features/auth/LoginScreen'
@@ -12,20 +12,25 @@ import { MyPackage } from '@/features/client/MyPackage'
 import { Exercises } from '@/features/client/Exercises'
 import { Profile } from '@/features/client/Profile'
 import { Messages } from '@/features/client/Messages'
-import { AdminDashboard } from '@/features/admin/AdminDashboard'
-import { AdminAnnouncements } from '@/features/admin/AdminAnnouncements'
-import { AdminPayments } from '@/features/admin/AdminPayments'
-import { AdminRequests } from '@/features/admin/AdminRequests'
-import { AdminCalendar } from '@/features/admin/AdminCalendar'
-import { AdminClients } from '@/features/admin/AdminClients'
-import { ClientPage } from '@/features/admin/ClientPage'
-import { AdminPackages } from '@/features/admin/AdminPackages'
-import { AvailabilityManager } from '@/features/admin/AvailabilityManager'
 import { NoAccess } from '@/features/admin/NoAccess'
-import { AdminReport } from '@/features/admin/AdminReport'
-import { AdminSettings } from '@/features/admin/AdminSettings'
 import { readNext, safeNext } from '@/lib/authNext'
 import { AppSplash } from '@/components/AppSplash'
+
+type AdminPages = typeof import('@/features/admin/pages')
+const loadAdmin = () => import('@/features/admin/pages')
+const adminPage = <K extends keyof AdminPages>(name: K) =>
+  lazy(() => loadAdmin().then((m) => ({ default: m[name] as React.ComponentType })))
+const AdminDashboard = adminPage('AdminDashboard')
+const AdminAnnouncements = adminPage('AdminAnnouncements')
+const AdminPayments = adminPage('AdminPayments')
+const AdminRequests = adminPage('AdminRequests')
+const AdminCalendar = adminPage('AdminCalendar')
+const AdminClients = adminPage('AdminClients')
+const ClientPage = adminPage('ClientPage')
+const AdminPackages = adminPage('AdminPackages')
+const AvailabilityManager = adminPage('AvailabilityManager')
+const AdminReport = adminPage('AdminReport')
+const AdminSettings = adminPage('AdminSettings')
 
 export default function App() {
   const { session, profile, loading, isAdmin } = useAuth()
@@ -35,6 +40,8 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.classList.toggle('admin-theme', isAdmin)
+    // טל: מתחילים להוריד את מסכי הניהול מיד, לפני שהיא לוחצת
+    if (isAdmin) void loadAdmin()
   }, [isAdmin])
 
   if (loading) return <AppSplash />
@@ -59,6 +66,7 @@ export default function App() {
   const signedInTarget = safeNext(params.get('next')) ?? readNext() ?? '/'
 
   return (
+    <Suspense fallback={<AppSplash />}>
     <Routes>
       <Route path="/auth/callback" element={<AuthCallback />} />
       <Route
@@ -127,5 +135,6 @@ export default function App() {
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </Suspense>
   )
 }

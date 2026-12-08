@@ -1,6 +1,7 @@
 import { israelToday } from '@/lib/time'
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { memoGet, memoSet } from '@/lib/memo'
 import type { BookingStatus, HealthDeclaration } from '@/lib/types'
 
 export interface ClientBooking {
@@ -33,7 +34,7 @@ export interface ClientRow {
  * רואה את כל ה-profiles וה-bookings). שתי שאילתות, איגוד בצד הלקוח.
  */
 export function useAdminClients() {
-  const [clients, setClients] = useState<ClientRow[] | null>(null)
+  const [clients, setClients] = useState<ClientRow[] | null>(() => memoGet('admin-clients'))
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -95,7 +96,7 @@ export function useAdminClients() {
     })
 
     setError(null)
-    setClients(rows)
+    setClients(memoSet('admin-clients', rows))
   }, [])
 
   useEffect(() => {
