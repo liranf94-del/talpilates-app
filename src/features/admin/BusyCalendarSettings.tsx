@@ -15,7 +15,7 @@ function status(s: Source): { text: string; danger?: boolean } {
   const unsupported = s.last_error?.match(/^unsupported:(\d+)$/)
   if (unsupported) return { text: `${unsupported[1]} אירועים חוזרים לא נקראו עד הסוף`, danger: true }
   if (s.last_error) return { text: 'לא הצלחנו לקרוא את היומן. כדאי לבדוק את הקישור.', danger: true }
-  if (s.last_synced_at) return { text: `עודכן ${formatRelative(s.last_synced_at)}` }
+  if (s.last_synced_at) return { text: `מחובר ✓ · עודכן ${formatRelative(s.last_synced_at)}` }
   return { text: 'עוד לא סונכרן' }
 }
 
@@ -118,12 +118,15 @@ export function BusyCalendarSettings() {
             )
           })}
           {sources.length > 0 && (
+            <p className="mt-2 text-xs text-muted">הכתובת שמורה, ומוסתרת כאן כי היא סודית.</p>
+          )}
+          {sources.length > 0 && (
             <Button variant="secondary" fullWidth className="mt-3" loading={busy === 'sync'} onClick={() => void sync()}>
               סנכרון עכשיו
             </Button>
           )}
           <details className="mt-4 text-sm" open={sources.length === 0}>
-            <summary className="cursor-pointer font-semibold">הוספת יומן</summary>
+            <summary className="cursor-pointer font-semibold">{sources.length ? 'הוספת יומן נוסף' : 'הוספת יומן'}</summary>
             <p className="mt-2 text-muted">
               ב־Google Calendar במחשב: הגדרות ← בוחרים את היומן ← "שילוב היומן" ← מעתיקים את "כתובת סודית
               בפורמט iCal". לא לשתף אותה עם אף אחד.
