@@ -188,5 +188,9 @@ Deno.serve(async (req: Request) => {
   const { error: insErr } = await admin.from('availability').insert(rows)
   if (insErr) return json({ error: 'insert_failed' }, 500)
 
+  // שיעורים קבועים תופסים את המועדים החדשים לפני שאחרים רואים אותם
+  const { error: recErr } = await admin.rpc('generate_recurring_bookings')
+  if (recErr) console.error('[generate-availability] recurring', recErr.message)
+
   return json(summary, 201)
 })

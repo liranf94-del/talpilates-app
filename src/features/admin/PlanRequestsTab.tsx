@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { AppShell } from '@/components/AppShell'
-import { Button, EmptyState, Input, Sheet, Skeleton, useToast } from '@/components/ui'
+import { Button, Input, Sheet, Skeleton, useToast } from '@/components/ui'
 import { useAdminPlanRequests } from '@/hooks/usePlanRequests'
 import type { AdminPlanRequest } from '@/hooks/usePlanRequests'
 import { normalizeILPhone, telHref, waHref } from '@/lib/contact'
@@ -18,7 +17,8 @@ const STATUS_META: Record<
   cancelled: { label: 'בוטלה', className: 'bg-bg text-muted' },
 }
 
-export function AdminPlanRequests() {
+/** לשונית "ממתינות לאישור" במסך החבילות. */
+export function PlanRequestsTab({ onDecided }: { onDecided: () => void }) {
   const { requests, loading, decide } = useAdminPlanRequests()
   const [target, setTarget] = useState<{
     request: AdminPlanRequest
@@ -30,63 +30,41 @@ export function AdminPlanRequests() {
   const decided = (requests ?? []).filter((r) => r.status !== 'pending')
 
   return (
-    <AppShell>
-      <div className="mx-auto w-full max-w-md px-5 py-8">
-        <header>
-          <p className="text-sm text-muted">לוח ניהול</p>
-          <h1 className="text-2xl font-extrabold text-ink">בקשות חבילה ומנוי</h1>
-          <p className="mt-1 text-sm text-muted">
-            מאשרים אחרי שהתשלום סודר מול הלקוחה (ביט / העברה / מזומן). האישור
-            יוצר לה את החבילה אוטומטית.
-          </p>
-        </header>
+    <>
+      <p className="text-sm text-muted">
+        מאשרים אחרי שהתשלום סודר מול הלקוחה (ביט / העברה / מזומן). האישור יוצר לה את
+        החבילה אוטומטית.
+      </p>
 
-        {loading && (
-          <div className="mt-6 space-y-3">
-            <Skeleton className="h-28" />
-            <Skeleton className="h-28" />
-          </div>
-        )}
+      {loading && <Skeleton className="mt-4 h-28" />}
 
-        {requests && requests.length === 0 && (
-          <div className="mt-10">
-            <EmptyState
-              icon="🎟️"
-              title="אין בקשות כרגע"
-              description="כשלקוחה תבקש לרכוש חבילה או להצטרף למנוי — הבקשה תופיע כאן."
+      {requests && pending.length === 0 && (
+        <p className="mt-4 text-sm text-muted">אין בקשות ממתינות.</p>
+      )}
+
+      {pending.length > 0 && (
+        <div className="mt-4 space-y-3">
+          {pending.map((r) => (
+            <RequestCard
+              key={r.id}
+              request={r}
+              onApprove={() => setTarget({ request: r, action: 'approved' })}
+              onDecline={() => setTarget({ request: r, action: 'declined' })}
             />
+          ))}
+        </div>
+      )}
+
+      {decided.length > 0 && (
+        <section className="mt-8">
+          <h2 className="mb-2 text-sm font-semibold text-ink/70">היסטוריית בקשות</h2>
+          <div className="space-y-3">
+            {decided.slice(0, 20).map((r) => (
+              <RequestCard key={r.id} request={r} />
+            ))}
           </div>
-        )}
-
-        {pending.length > 0 && (
-          <section className="mt-6">
-            <h2 className="mb-2 text-sm font-semibold text-ink/70">
-              ממתינות לטיפול
-            </h2>
-            <div className="space-y-3">
-              {pending.map((r) => (
-                <RequestCard
-                  key={r.id}
-                  request={r}
-                  onApprove={() => setTarget({ request: r, action: 'approved' })}
-                  onDecline={() => setTarget({ request: r, action: 'declined' })}
-                />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {decided.length > 0 && (
-          <section className="mt-8">
-            <h2 className="mb-2 text-sm font-semibold text-ink/70">היסטוריה</h2>
-            <div className="space-y-3">
-              {decided.slice(0, 20).map((r) => (
-                <RequestCard key={r.id} request={r} />
-              ))}
-            </div>
-          </section>
-        )}
-      </div>
+        </section>
+      )}
 
       {target && (
         <DecideSheet
@@ -94,27 +72,21 @@ export function AdminPlanRequests() {
           action={target.action}
           onClose={() => setTarget(null)}
           onConfirm={async (reason, paidMethod) => {
-            const { error } = await decide(
-              target.request.id,
-              target.action,
-              reason,
-              paidMethod,
-            )
+            const { error } = await decide(target.request.id, target.action, reason, paidMethod)
             if (error) {
               toast.error('הפעולה נכשלה. אפשר לבדוק שהחיבור תקין ולנסות שוב.')
               return false
             }
             toast.success(
-              target.action === 'approved'
-                ? 'הבקשה אושרה — החבילה נוצרה ללקוחה 🎉'
-                : 'הבקשה נדחתה',
+              target.action === 'approved' ? 'הבקשה אושרה והחבילה נוצרה ללקוחה' : 'הבקשה נדחתה',
             )
             setTarget(null)
+            onDecided()
             return true
           }}
         />
       )}
-    </AppShell>
+    </>
   )
 }
 

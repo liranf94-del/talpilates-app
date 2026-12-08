@@ -5,7 +5,10 @@ import { useAuth } from '@/hooks/useAuth'
 import { useAdminClientPackages } from '@/hooks/useAdminPackages'
 import { usePlans } from '@/hooks/usePackages'
 import type { PackageUsageRow, PunchCardWithPlan } from '@/hooks/usePackages'
-import type { Plan, ServiceSlug } from '@/lib/types'
+import type { Plan, PunchCardFreeze, ServiceSlug } from '@/lib/types'
+import { cardState, freezeText, openFreeze, unusedText } from '@/lib/packages'
+import { invokeAdminPackages } from './adminPackagesApi'
+import { RecurringSection } from './RecurringSection'
 import { cn } from '@/lib/cn'
 
 const USAGE_LABEL: Record<string, string> = {
@@ -35,10 +38,16 @@ function fmt(s: string): string {
   }).format(new Date(`${s}T12:00:00Z`))
 }
 
-export function ClientPackages({ clientId }: { clientId: string }) {
+export function ClientPackages({
+  clientId,
+  onChanged,
+}: {
+  clientId: string
+  onChanged?: () => void
+}) {
   const { session } = useAuth()
   const toast = useToast()
-  const { cards, usages, createCard, updateCard, reload } =
+  const { cards, usages, freezes, createCard, updateCard, reload } =
     useAdminClientPackages(clientId)
   const { plans } = usePlans()
   const [adding, setAdding] = useState(false)
@@ -69,13 +78,21 @@ export function ClientPackages({ clientId }: { clientId: string }) {
           <CardRow
             key={c.id}
             card={c}
+            freeze={openFreeze(freezes, c.id)}
+            onChanged={async () => {
+              await reload()
+              onChanged?.()
+            }}
             onSaveRemaining={async (remaining) => {
               const { error } = await updateCard(c.id, {
                 remaining,
                 status: remaining <= 0 ? 'used_up' : 'active',
               })
               if (error) toast.error('שמירה נכשלה.')
-              else toast.success('עודכן')
+              else {
+                toast.success('עודכן')
+                onChanged?.()
+              }
             }}
           />
         ))}
@@ -98,6 +115,7 @@ export function ClientPackages({ clientId }: { clientId: string }) {
             }
             toast.success('החבילה נוספה')
             setAdding(false)
+            onChanged?.()
           }}
         />
       )}
@@ -139,6 +157,8 @@ export function ClientPackages({ clientId }: { clientId: string }) {
         </div>
       )}
 
+      <RecurringSection clientId={clientId} />
+
       {restoreTarget && (
         <RestoreSheet
           usage={restoreTarget}
@@ -146,6 +166,7 @@ export function ClientPackages({ clientId }: { clientId: string }) {
           onDone={async () => {
             setRestoreTarget(null)
             await reload()
+            onChanged?.()
           }}
         />
       )}
@@ -215,15 +236,38 @@ function RestoreSheet({
 
 function CardRow({
   card,
+  freeze,
+  onChanged,
   onSaveRemaining,
 }: {
   card: PunchCardWithPlan
+  freeze?: PunchCardFreeze
+  onChanged: () => Promise<void>
   onSaveRemaining: (remaining: number) => Promise<void>
 }) {
   const [editing, setEditing] = useState(false)
   const [val, setVal] = useState(String(card.remaining))
   const [saving, setSaving] = useState(false)
-  const active = card.status === 'active'
+  const state = cardState(card)
+  const active = state === 'active'
+  const toast = useToast()
+  const [freezing, setFreezing] = useState(false)
+  const [from, setFrom] = useState(todayStr())
+  const [to, setTo] = useState('')
+  const [reason, setReason] = useState('')
+
+  async function run(body: Record<string, unknown>, done: string) {
+    setSaving(true)
+    const { error } = await invokeAdminPackages(body)
+    setSaving(false)
+    if (error) {
+      toast.error(error)
+      return
+    }
+    toast.success(done)
+    setFreezing(false)
+    await onChanged()
+  }
 
   return (
     <div
@@ -240,17 +284,15 @@ function CardRow({
           <div className="text-xs text-muted">
             נותרו {card.remaining} מתוך {card.total}
             {card.expires_at && ` · עד ${fmt(card.expires_at)}`}
-            {!active &&
-              ` · ${
-                card.status === 'used_up'
-                  ? 'נוצלה'
-                  : card.status === 'expired'
-                    ? 'פג תוקף'
-                    : card.status === 'cancelled'
-                      ? 'בוטלה'
-                      : card.status
-              }`}
+            {state === 'used_up' && ' · נוצלה'}
+            {state === 'cancelled' && ' · בוטלה'}
           </div>
+          {state === 'expired' && (
+            <div className="text-xs font-semibold text-warn">
+              פג תוקף · {unusedText(card.remaining)}
+            </div>
+          )}
+          {freeze && <div className="text-xs font-semibold text-accent">{freezeText(freeze)}</div>}
         </div>
         {!editing && active && (
           <button
@@ -264,6 +306,49 @@ function CardRow({
           </button>
         )}
       </div>
+
+      {active && freeze && (
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => run({ action: 'unfreeze', freeze_id: freeze.id }, 'ההקפאה בוטלה')}
+          className="mt-2 text-xs font-medium text-accent"
+        >
+          ביטול ההקפאה
+        </button>
+      )}
+      {active && !freeze && card.expires_at && !freezing && (
+        <button
+          type="button"
+          onClick={() => setFreezing(true)}
+          className="mt-2 text-xs font-medium text-accent"
+        >
+          הקפאה
+        </button>
+      )}
+      {freezing && (
+        <div className="mt-2 space-y-2">
+          <div className="grid grid-cols-2 gap-2">
+            <Input type="date" label="מתאריך" dir="ltr" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <Input type="date" label="עד תאריך" dir="ltr" min={from} value={to} onChange={(e) => setTo(e.target.value)} />
+          </div>
+          <Input label="סיבה (רשות, המתאמנת יכולה לראות)" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <p className="text-xs text-muted">התוקף יתארך במספר ימי ההקפאה.</p>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              loading={saving}
+              disabled={!from || !to || to < from}
+              onClick={() => run({ action: 'freeze', card_id: card.id, from, to, reason }, 'הכרטיסייה הוקפאה')}
+            >
+              שמירת הקפאה
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setFreezing(false)}>
+              ביטול
+            </Button>
+          </div>
+        </div>
+      )}
 
       {editing && (
         <div className="mt-2 flex items-center gap-2">
@@ -305,7 +390,7 @@ interface NewCard {
   expires_at: string | null
 }
 
-function AddForm({
+export function AddForm({
   plans,
   onCreate,
   onCancel,

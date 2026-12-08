@@ -149,6 +149,14 @@ export interface PunchCard {
   created_at: string
 }
 
+export interface PunchCardFreeze {
+  id: string
+  card_id: string
+  from_date: string
+  to_date: string
+  reason: string | null
+}
+
 export type UsageType = 'completed' | 'no_show' | 'late_cancel' | 'manual'
 
 export interface PunchCardUsage {

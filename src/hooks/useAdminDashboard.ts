@@ -28,6 +28,8 @@ export interface DashCard {
   remaining: number
   expires_at: string | null
   status: string
+  id: string
+  client: { full_name: string; phone: string | null } | null
 }
 
 export interface DashboardData {
@@ -39,7 +41,7 @@ export interface DashboardData {
   requests: DashLesson[]
   planRequests: number
   charges: { count: number; total: number; clients: number }
-  ending: number
+  ending: DashCard[]
   expiredWithBalance: number
   cards: DashCard[]
   /** לקוחות עם שיעור בשבוע הקרוב והצהרה חסרה או בת יותר משנה */
@@ -85,7 +87,8 @@ async function fetchDashboard(): Promise<DashboardData> {
       .eq('status', 'pending'),
     supabase.from('payment_records').select('client_id, amount_ils').eq('status', 'pending'),
     supabase.from('punch_cards')
-      .select('client_id, service_slug, location_mode, total, remaining, expires_at, status')
+      .select('id, client_id, service_slug, location_mode, total, remaining, expires_at, status,' +
+        ' client:profiles!punch_cards_client_id_fkey(full_name, phone)')
       .in('status', ['active', 'expired']).gt('remaining', 0)
       .order('expires_at', { nullsFirst: false }),
     supabase.from('availability').select('date').in('status', ['open', 'held', 'booked'])
@@ -100,7 +103,7 @@ async function fetchDashboard(): Promise<DashboardData> {
   const approved = (approvedRes.data ?? []) as unknown as DashLesson[]
   const done = (doneRes.data ?? []) as unknown as DashLesson[]
   const charges = (chargesRes.data ?? []) as { client_id: string; amount_ils: number }[]
-  const cards = (cardsRes.data ?? []) as DashCard[]
+  const cards = (cardsRes.data ?? []) as unknown as DashCard[]
   const open = (weekRes.data ?? []) as { date: string; start_time: string }[]
 
   const expired = (c: DashCard) =>
@@ -137,7 +140,7 @@ async function fetchDashboard(): Promise<DashboardData> {
         c.status === 'active' &&
         !expired(c) &&
         (c.remaining <= 1 || (c.expires_at != null && c.expires_at <= addDays(today, 14))),
-    ).length,
+    ),
     expiredWithBalance: cards.filter(expired).length,
     cards,
     health: [...health.values()],

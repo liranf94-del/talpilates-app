@@ -16,6 +16,7 @@ import { downloadLessonICS } from '@/lib/calendar'
 import { freeCancelLabel, lessonStartMs } from '@/lib/cancellation'
 import { normalizeILPhone, waHref } from '@/lib/contact'
 import { formatDateLong } from '@/lib/format'
+import { freezeText, openFreeze } from '@/lib/packages'
 import { dayMonth, israelTimeMs, weekdayShort } from '@/lib/time'
 import { LOCATION_LABELS } from '@/lib/types'
 import type { BookingLocation, ServiceSlug } from '@/lib/types'
@@ -32,7 +33,7 @@ export function HomeScreen() {
   const navigate = useNavigate()
   const { profile } = useAuth()
   const { bookings, loading, reload } = useMyBookings()
-  const { activeCards } = useMyPackage()
+  const { activeCards, freezes } = useMyPackage()
   const { announcements } = useActiveAnnouncements()
   const business = useSetting<{ phone?: string }>('business')
   const talPhone = normalizeILPhone(business?.phone)
@@ -47,6 +48,7 @@ export function HomeScreen() {
 
   const usable = activeCards.filter((c) => c.remaining > 0)
   const card = usable[0] ?? activeCards[0]
+  const freeze = card && openFreeze(freezes, card.id)
   const nextCard =
     next &&
     usable.find(
@@ -148,6 +150,7 @@ export function HomeScreen() {
           <PunchCard
             title={card.plan?.title ?? 'הכרטיסייה שלך'}
             validUntil={card.expires_at ? dayMonth(card.expires_at) : undefined}
+            note={freeze ? freezeText(freeze) : undefined}
             total={card.total}
             remaining={card.remaining}
             onBook={

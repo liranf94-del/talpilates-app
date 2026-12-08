@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
-import { IconCalendar, IconCheck, IconClipboard, IconPayment, IconPlus } from '@/components/icons'
+import { IconCalendar, IconCheck, IconClipboard, IconPayment, IconPlus, IconTicket } from '@/components/icons'
 
 const KINDS = {
   charge: { tone: 'bg-orange-100 text-warn', Icon: IconPayment },
   mark: { tone: 'bg-accent-soft text-accent', Icon: IconCheck },
   request: { tone: 'bg-violet-100 text-violet-700', Icon: IconPlus },
   horizon: { tone: 'bg-orange-100 text-travel', Icon: IconCalendar },
+  card: { tone: 'bg-orange-100 text-warn', Icon: IconTicket },
   health: { tone: 'bg-pink-100 text-pink-700', Icon: IconClipboard },
 }
 

@@ -1,7 +1,7 @@
 import { israelToday } from '@/lib/time'
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
-import type { Plan, PunchCard } from '@/lib/types'
+import type { Plan, PunchCard, PunchCardFreeze } from '@/lib/types'
 
 
 export interface PunchCardWithPlan extends PunchCard {
@@ -44,9 +44,10 @@ export function usePlans() {
 export function useMyPackage() {
   const [cards, setCards] = useState<PunchCardWithPlan[] | null>(null)
   const [usages, setUsages] = useState<PackageUsageRow[]>([])
+  const [freezes, setFreezes] = useState<PunchCardFreeze[]>([])
 
   const load = useCallback(async () => {
-    const [c, u] = await Promise.all([
+    const [c, u, f] = await Promise.all([
       supabase
         .from('punch_cards')
         .select('*, plan:plans(title)')
@@ -59,7 +60,9 @@ export function useMyPackage() {
         // ללקוחה מציגים רק ניצולים פעילים (החזרה = תיקון, נעלם מההיסטוריה)
         .is('restored_at', null)
         .order('used_at', { ascending: false }),
+      supabase.from('punch_card_freezes').select('id, card_id, from_date, to_date, reason'),
     ])
+    setFreezes((f.data as PunchCardFreeze[]) ?? [])
     setCards((c.data as unknown as PunchCardWithPlan[]) ?? [])
     setUsages((u.data as unknown as PackageUsageRow[]) ?? [])
   }, [])
@@ -80,6 +83,7 @@ export function useMyPackage() {
     cards: list,
     activeCards,
     usages,
+    freezes,
     totalRemaining,
     loading: cards === null,
     reload: load,

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
-import type { PunchCard } from '@/lib/types'
+import type { PunchCard, PunchCardFreeze } from '@/lib/types'
 import type { PackageUsageRow, PunchCardWithPlan } from './usePackages'
 
 /** ניהול כרטיסיות של לקוחה ספציפית (admin). */
 export function useAdminClientPackages(clientId: string) {
   const [cards, setCards] = useState<PunchCardWithPlan[] | null>(null)
   const [usages, setUsages] = useState<PackageUsageRow[]>([])
+  const [freezes, setFreezes] = useState<PunchCardFreeze[]>([])
 
   const load = useCallback(async () => {
     const { data: c } = await supabase
@@ -22,6 +23,12 @@ export function useAdminClientPackages(clientId: string) {
       setUsages([])
       return
     }
+    const { data: f } = await supabase
+      .from('punch_card_freezes')
+      .select('id, card_id, from_date, to_date, reason')
+      .in('card_id', ids)
+    setFreezes((f as PunchCardFreeze[]) ?? [])
+
     const { data: u } = await supabase
       .from('punch_card_usages')
       .select(
@@ -60,6 +67,7 @@ export function useAdminClientPackages(clientId: string) {
   return {
     cards: cards ?? [],
     usages,
+    freezes,
     loading: cards === null,
     createCard,
     updateCard,
@@ -68,22 +76,29 @@ export function useAdminClientPackages(clientId: string) {
 }
 
 export interface OverviewCard extends PunchCardWithPlan {
-  client: { full_name: string } | null
+  client: { full_name: string; phone: string | null } | null
 }
 
-/** סקירת כל הכרטיסיות הפעילות (מסך "כרטיסיות"). */
+/** כל הכרטיסיות של כל הלקוחות (מסך "חבילות"). */
 export function useAdminPackagesOverview() {
   const [cards, setCards] = useState<OverviewCard[] | null>(null)
+  const [freezes, setFreezes] = useState<PunchCardFreeze[]>([])
+  const [failed, setFailed] = useState(false)
   const load = useCallback(async () => {
-    const { data } = await supabase
-      .from('punch_cards')
-      .select('*, plan:plans(title), client:profiles(full_name)')
-      .eq('status', 'active')
-      .order('expires_at', { ascending: true, nullsFirst: false })
-    setCards((data as unknown as OverviewCard[]) ?? [])
+    const [c, f] = await Promise.all([
+      supabase
+        .from('punch_cards')
+        // ל-punch_cards שני FK ל-profiles (client_id, created_by): חייבים לציין
+        .select('*, plan:plans(title), client:profiles!punch_cards_client_id_fkey(full_name, phone)')
+        .order('expires_at', { ascending: true, nullsFirst: false }),
+      supabase.from('punch_card_freezes').select('id, card_id, from_date, to_date, reason'),
+    ])
+    setFailed(Boolean(c.error))
+    setCards((c.data as unknown as OverviewCard[]) ?? [])
+    setFreezes((f.data as PunchCardFreeze[]) ?? [])
   }, [])
   useEffect(() => {
     load()
   }, [load])
-  return { cards, loading: cards === null, reload: load }
+  return { cards, freezes, failed, loading: cards === null, reload: load }
 }
