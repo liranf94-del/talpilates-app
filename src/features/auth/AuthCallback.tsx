@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { bookingPath, bookingService } from '@/lib/bookingLink'
 import { useAuth } from '@/hooks/useAuth'
 
 /**
@@ -10,10 +11,13 @@ export function AuthCallback() {
   const { session, loading } = useAuth()
   const navigate = useNavigate()
 
+  const [params] = useSearchParams()
+  const service = bookingService(params.get('service'))
   useEffect(() => {
     if (loading) return
-    navigate(session ? '/' : '/login', { replace: true })
-  }, [session, loading, navigate])
+    const destination = service ? bookingPath(service) : (session ? '/' : '/login')
+    navigate(destination, { replace: true })
+  }, [session, loading, navigate, service])
 
   return (
     <div className="grid min-h-svh place-items-center">

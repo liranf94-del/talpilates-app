@@ -11,6 +11,7 @@ import type { AvailabilityRule } from '@/hooks/useAvailabilityAdmin'
 import { formatDateShort, formatTime, WEEKDAYS } from '@/lib/format'
 import { SERVICE_LABELS } from '@/lib/types'
 import type { ServiceSlug } from '@/lib/types'
+import { ShareAvailability } from './ShareAvailability'
 import { cn } from '@/lib/cn'
 
 const SLOT_LENGTHS = [45, 50, 60]
@@ -126,6 +127,7 @@ export function AvailabilityManager() {
             הגדרת ימים ושעות שבהם אפשר לקבוע שיעור.
           </p>
         </header>
+        <ShareAvailability />
 
         {/* לוח שבועי — 7 ימים */}
         <div className="mt-6 space-y-3">

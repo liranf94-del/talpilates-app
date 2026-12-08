@@ -1,12 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
+import { israelClock } from '@/lib/format'
 import { supabase } from '@/lib/supabase'
 import type { Availability, ServiceSlug } from '@/lib/types'
-
-function todayYmd(): string {
-  const d = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
 
 /**
  * טוען סלוטים פנויים (status='open') מהיום והלאה, מסונן לשירות הנבחר
@@ -24,11 +19,12 @@ export function useAvailability(serviceSlug?: ServiceSlug) {
     let active = true
     setSlots(null)
     setError(null)
+    const now = israelClock()
     supabase
       .from('availability')
       .select('*')
       .eq('status', 'open')
-      .gte('date', todayYmd())
+      .or(`date.gt.${now.date},and(date.eq.${now.date},start_time.gt.${now.time})`)
       .order('date', { ascending: true })
       .order('start_time', { ascending: true })
       .then(({ data, error }) => {

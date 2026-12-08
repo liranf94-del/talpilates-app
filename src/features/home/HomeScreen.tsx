@@ -9,7 +9,7 @@ import { useActiveAnnouncements } from '@/hooks/useAnnouncements'
 import { useSetting } from '@/hooks/useSetting'
 import { AnnouncementCard } from '@/features/client/Messages'
 import { normalizeILPhone, waHref } from '@/lib/contact'
-import { formatPrice, formatDateLong, formatTimeRange } from '@/lib/format'
+import { israelClock, formatPrice, formatDateLong, formatTimeRange } from '@/lib/format'
 import { LOCATION_LABELS, SERVICE_META } from '@/lib/types'
 
 /** ברכה לפי שעה בישראל — בית שמרגיש אישי, לא תפריט. */
@@ -27,12 +27,6 @@ function greeting(): { text: string; emoji: string } {
   return { text: 'לילה טוב', emoji: '✨' }
 }
 
-function israelToday(): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Jerusalem',
-  }).format(new Date())
-}
-
 export function HomeScreen() {
   const navigate = useNavigate()
   const { profile } = useAuth()
@@ -46,9 +40,10 @@ export function HomeScreen() {
   const hi = greeting()
 
   // השיעור הקרוב ביותר שעוד לא התקיים
-  const today = israelToday()
+  const now = israelClock()
   const nextLesson = (bookings ?? [])
-    .filter((b) => b.status === 'approved' && b.date >= today)
+    .filter((b) => b.status === 'approved' &&
+      (b.date > now.date || (b.date === now.date && b.start_time > now.time)))
     .sort((a, b) =>
       a.date === b.date
         ? a.start_time.localeCompare(b.start_time)

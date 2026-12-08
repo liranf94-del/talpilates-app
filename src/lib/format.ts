@@ -4,6 +4,16 @@
 
 const TZ = 'Asia/Jerusalem'
 
+/** Current local date and clock time for Postgres date/time columns. */
+export function israelClock(at = new Date()) {
+  return {
+    date: new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(at),
+    time: new Intl.DateTimeFormat('en-GB', {
+      timeZone: TZ, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    }).format(at),
+  }
+}
+
 /** "יום שלישי, 1 ביולי" */
 export function formatDateLong(date: string | Date): string {
   const d = typeof date === 'string' ? parseDateOnly(date) : date

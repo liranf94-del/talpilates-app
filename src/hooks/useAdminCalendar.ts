@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import type { BookingLocation, ServiceSlug } from '@/lib/types'
 
@@ -55,7 +55,10 @@ function addDays(s: string, n: number): string {
 export function useAdminCalendar(weekStart: string) {
   const [data, setData] = useState<CalData | null>(null)
 
+  const latest = useRef<symbol | null>(null)
   const load = useCallback(async () => {
+    const request = Symbol()
+    latest.current = request
     const weekEnd = addDays(weekStart, 6)
     const [b, s, bl] = await Promise.all([
       supabase
@@ -105,6 +108,7 @@ export function useAdminCalendar(weekStart: string) {
         deducted.add(row.booking_id)
     }
 
+    if (latest.current !== request) return
     setData({
       bookings,
       slots: (s.data as unknown as CalSlot[]) ?? [],
@@ -115,7 +119,8 @@ export function useAdminCalendar(weekStart: string) {
 
   useEffect(() => {
     setData(null)
-    load()
+    void load()
+    return () => { latest.current = null }
   }, [load])
 
   return { data, loading: data === null, reload: load }
