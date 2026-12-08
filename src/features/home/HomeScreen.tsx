@@ -58,16 +58,7 @@ export function HomeScreen() {
   return (
     <AppShell>
       <div className="mx-auto w-full max-w-md px-5 py-8">
-        {/* לוגו האתר (wordmark) למעלה */}
-        <div className="flex justify-center">
-          <img
-            src="/brand/tal-pilates-wordmark.png"
-            alt="טל פילאטיס"
-            className="h-12 w-auto"
-          />
-        </div>
-
-        <header className="mt-7">
+        <header>
           <p className="text-sm text-muted">{hi.text},</p>
           <h1 className="text-2xl font-extrabold text-ink">
             {firstName} {hi.emoji}

@@ -1,10 +1,14 @@
 import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Button, Input, useToast } from '@/components/ui'
 import { Logo } from '@/components/Brand'
 import { useAuth } from '@/hooks/useAuth'
 import { isSupabaseConfigured } from '@/lib/supabase'
+import { safeNext, saveNext } from '@/lib/authNext'
 
-export function LoginScreen() {
+export function LoginScreen({ admin = false }: { admin?: boolean }) {
+  const [params] = useSearchParams()
+  const next = safeNext(params.get('next')) ?? (admin ? '/admin' : null)
   const { signInWithEmail, signInWithGoogle } = useAuth()
   const toast = useToast()
   const [email, setEmail] = useState('')
@@ -15,6 +19,7 @@ export function LoginScreen() {
     e.preventDefault()
     if (!email.trim()) return
     setSending(true)
+    saveNext(next)
     const { error } = await signInWithEmail(email.trim())
     setSending(false)
     if (error) {
@@ -30,7 +35,7 @@ export function LoginScreen() {
         <Logo size={80} className="mx-auto mb-4" />
         <h1 className="text-2xl font-extrabold text-ink">טל פילאטיס</h1>
         <p className="mt-1 text-sm text-muted">
-          הזמנת שיעור פרטי — מהר, מהנייד.
+          {admin ? 'כניסה לניהול' : 'הזמנת שיעור פרטי — מהר, מהנייד.'}
         </p>
       </div>
 
@@ -42,8 +47,7 @@ export function LoginScreen() {
       )}
 
       {sent ? (
-        <div className="rounded-[var(--radius-card)] bg-surface p-6 text-center shadow-soft animate-slide-up">
-          <div className="mb-2 text-3xl">📩</div>
+        <div className="rounded-[var(--radius-card)] border border-line bg-card p-6 text-center animate-slide-up">
           <h2 className="text-lg font-bold text-ink">הקישור בדרך</h2>
           <p className="mt-2 text-sm text-muted">
             שלחנו קישור כניסה אל{' '}
@@ -93,7 +97,10 @@ export function LoginScreen() {
             fullWidth
             size="lg"
             disabled={!isSupabaseConfigured}
-            onClick={() => signInWithGoogle()}
+            onClick={() => {
+              saveNext(next)
+              signInWithGoogle()
+            }}
           >
             <GoogleIcon />
             המשך עם Google
@@ -101,7 +108,14 @@ export function LoginScreen() {
         </div>
       )}
 
-      <p className="mt-8 text-center text-xs text-muted">
+      <Link
+        to={admin ? '/login' : '/admin/login'}
+        className="mt-6 text-center text-sm font-semibold underline"
+      >
+        {admin ? 'כניסה למתאמנות' : 'כניסה לניהול'}
+      </Link>
+
+      <p className="mt-4 text-center text-xs text-muted">
         המשך התהליך מהווה הסכמה ל
         <a
           href="https://www.talpilates.co.il"

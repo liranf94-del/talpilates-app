@@ -13,20 +13,18 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variants: Record<Variant, string> = {
-  primary:
-    'bg-accent text-accent-ink hover:brightness-105 active:brightness-95 shadow-soft',
-  secondary:
-    'bg-surface text-ink hover:bg-[#ece0cf] active:bg-[#e6d8c4] border border-line',
-  ghost: 'bg-transparent text-ink hover:bg-surface active:bg-[#ece0cf]',
-  danger: 'bg-danger text-white hover:brightness-110 active:brightness-95',
+  primary: 'bg-black text-white hover:brightness-150 active:brightness-125',
+  secondary: 'bg-card text-ink border border-line hover:bg-page active:bg-surface',
+  ghost: 'bg-transparent text-ink hover:bg-surface active:bg-surface',
+  danger: 'bg-danger-soft text-danger hover:brightness-95 active:brightness-90',
   // כפתור לבן בולט לשימוש מעל משטח accent (טיל) — ניגודיות גבוהה, נראה פעיל ומזמין.
   onAccent: 'bg-white text-accent shadow-soft hover:brightness-95 active:brightness-90',
 }
 
 const sizes: Record<Size, string> = {
-  sm: 'h-10 px-4 text-sm rounded-xl',
-  md: 'h-12 px-5 text-[15px] rounded-2xl',
-  lg: 'h-14 px-6 text-base rounded-2xl',
+  sm: 'h-10 px-4 text-sm rounded-[var(--radius-btn)]',
+  md: 'h-12 px-5 text-[15px] rounded-[var(--radius-btn)]',
+  lg: 'h-14 px-6 text-base rounded-[var(--radius-btn)]',
 }
 
 /** כפתור ראשי עם מצב טעינה ויעד מגע ≥44px. */

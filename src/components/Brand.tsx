@@ -1,10 +1,6 @@
 import { cn } from '@/lib/cn'
 
-/**
- * לוגו טל פילאטיס — דיסקה עגולה (סילואטה שחורה על קרם), זהה לאתר.
- * ה-PNG המקורי בלי שקיפות, לכן מגדילים מעט וחותכים לעיגול כדי שהפינות
- * המקוריות לעולם לא יציצו. לשימוש חוזר: login / splash / header.
- */
+/** לוגו טל פילאטיס: העיגול עם הדמות (שקוף מסביב). */
 export function Logo({
   size = 56,
   className,
@@ -13,18 +9,13 @@ export function Logo({
   className?: string
 }) {
   return (
-    <span
-      className={cn(
-        'inline-grid shrink-0 place-items-center overflow-hidden rounded-full bg-surface shadow-soft',
-        className,
-      )}
+    <img
+      src="/brand/tal-badge.png"
+      alt="טל פילאטיס"
+      width={size}
+      height={size}
+      className={cn('inline-block shrink-0 rounded-full', className)}
       style={{ width: size, height: size }}
-    >
-      <img
-        src="/brand/tal-pilates-logo.png"
-        alt="טל פילאטיס"
-        className="h-[112%] w-[112%] max-w-none object-cover"
-      />
-    </span>
+    />
   )
 }

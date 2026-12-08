@@ -55,3 +55,23 @@ export function useAdminBookings() {
     reload: load,
   }
 }
+
+/** מספר בקשות השיעור הממתינות (לתג ההתראות). */
+export function usePendingRequestCount(enabled: boolean): number {
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    if (!enabled) return
+    let active = true
+    supabase
+      .from('bookings')
+      .select('*', { count: 'exact', head: true })
+      .eq('status', 'pending')
+      .then(({ count }) => {
+        if (active) setCount(count ?? 0)
+      })
+    return () => {
+      active = false
+    }
+  }, [enabled])
+  return count
+}

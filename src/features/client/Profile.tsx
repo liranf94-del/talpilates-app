@@ -72,7 +72,7 @@ export function Profile() {
               href={PRIVACY_URL}
               target="_blank"
               rel="noreferrer"
-              className="block rounded-2xl bg-surface px-4 py-3 text-center text-sm font-medium text-ink transition-colors hover:bg-[#ece0cf]"
+              className="block rounded-2xl bg-surface px-4 py-3 text-center text-sm font-medium text-ink transition-colors hover:bg-line"
             >
               מדיניות פרטיות
             </a>
