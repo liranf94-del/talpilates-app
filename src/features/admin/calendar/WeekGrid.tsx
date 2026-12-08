@@ -170,8 +170,9 @@ export function WeekGrid({
       <div className={columns}>
         <div>
           {hours.map((h) => (
-            <div key={h} className="num -mt-2 pt-0 text-center text-[11px] text-muted" style={{ height: HOUR_PX }}>
-              {h > first && `${String(h).padStart(2, '0')}:00`}
+            <div key={h} className="num text-center text-[11px] text-muted" style={{ height: HOUR_PX }}>
+              {/* התווית יושבת על קו השעה, בלי להזיז את השורות שאחריה */}
+              {h > first && <span className="relative -top-2">{`${String(h).padStart(2, '0')}:00`}</span>}
             </div>
           ))}
         </div>
