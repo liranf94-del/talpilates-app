@@ -10,6 +10,11 @@ export function israelToday(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date())
 }
 
+/** תאריך ישראלי (YYYY-MM-DD) של רגע ISO */
+export function israelDate(iso: string): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(iso))
+}
+
 export function addDays(ymd: string, n: number): string {
   const d = new Date(`${ymd}T12:00:00Z`)
   d.setUTCDate(d.getUTCDate() + n)
