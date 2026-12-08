@@ -20,6 +20,7 @@ import { AdminClients } from '@/features/admin/AdminClients'
 import { AdminPackages } from '@/features/admin/AdminPackages'
 import { AvailabilityManager } from '@/features/admin/AvailabilityManager'
 import { NoAccess } from '@/features/admin/NoAccess'
+import { AdminReport } from '@/features/admin/AdminReport'
 import { AdminSettings } from '@/features/admin/AdminSettings'
 import { readNext, safeNext } from '@/lib/authNext'
 import { AppSplash } from '@/components/AppSplash'
@@ -108,6 +109,7 @@ export default function App() {
         path="/admin/packages"
         element={requireAdmin(<AdminPackages />)}
       />
+      <Route path="/admin/report" element={requireAdmin(<AdminReport />)} />
       <Route
         path="/admin/settings"
         element={requireAdmin(<AdminSettings />)}

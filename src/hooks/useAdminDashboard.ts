@@ -63,6 +63,17 @@ export interface DashboardData {
   week: { date: string; open: number }[]
   /** תזכורות מעקב שהגיע זמנן */
   followUps: { id: string; note: string | null; client: DashClient | null }[]
+  /** "הביאי חברה" ובקשת ביקורת */
+  growth: GrowthTodo[]
+  reviewUrl: string | null
+}
+
+export interface GrowthTodo {
+  kind: 'referral' | 'review'
+  client_id: string
+  full_name: string
+  phone: string | null
+  referrer_name: string | null
 }
 
 const SELECT =
@@ -127,6 +138,13 @@ async function fetchDashboard(): Promise<DashboardData> {
     .select('id, note, client:profiles(id, full_name, phone)')
     .is('done_at', null).lte('due_date', today).order('due_date')
 
+  // נפרד: לפני מיגרציה 0023 הפונקציה לא קיימת
+  const [growthRes, reviewRes] = await Promise.all([
+    supabase.rpc('growth_todos'),
+    supabase.from('settings').select('value').eq('key', 'google_review_url').maybeSingle(),
+  ])
+  const reviewValue = (reviewRes.data as { value: unknown } | null)?.value
+
   const [approvedRes, doneRes, requestsRes, plansRes, chargesRes, cardsRes, lastRes, weekRes, visitsRes] = results
   const approved = (approvedRes.data ?? []) as unknown as DashLesson[]
   const done = (doneRes.data ?? []) as unknown as DashLesson[]
@@ -170,6 +188,8 @@ async function fetchDashboard(): Promise<DashboardData> {
 
   return {
     now,
+    growth: (growthRes.data ?? []) as GrowthTodo[],
+    reviewUrl: typeof reviewValue === 'string' && reviewValue ? reviewValue : null,
     followUps: (followRes.data ?? []) as unknown as DashboardData['followUps'],
     birthdays,
     absent: [...absent.values()],

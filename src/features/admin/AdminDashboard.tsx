@@ -15,7 +15,7 @@ import {
   TravelRow,
 } from '@/components/ui'
 import { cardFor, lessonEnd, lessonStart, useAdminDashboard } from '@/hooks/useAdminDashboard'
-import type { DashboardData, DashLesson } from '@/hooks/useAdminDashboard'
+import type { DashboardData, DashLesson, GrowthTodo } from '@/hooks/useAdminDashboard'
 import { useAuth } from '@/hooks/useAuth'
 import { useSetting } from '@/hooks/useSetting'
 import { supabase } from '@/lib/supabase'
@@ -50,7 +50,7 @@ function countdown(l: DashLesson, now: number): string | null {
 
 interface Todo {
   key: string
-  kind: 'charge' | 'mark' | 'request' | 'health' | 'horizon' | 'card' | 'birthday' | 'absent' | 'followup'
+  kind: 'charge' | 'mark' | 'request' | 'health' | 'horizon' | 'card' | 'birthday' | 'absent' | 'followup' | 'referral' | 'review'
   label: string
   /** נוסח קצר לפס "לטיפול" */
   short: string
@@ -66,6 +66,7 @@ export function AdminDashboard() {
   const [marking, setMarking] = useState<DashLesson | null>(null)
   const [sheet, setSheet] = useState<null | 'todo' | 'share'>(null)
   const [following, setFollowing] = useState<DashboardData['followUps'][number] | null>(null)
+  const [growing, setGrowing] = useState<GrowthTodo | null>(null)
   const { generate, generating } = useGenerateAvailability(() => void reload())
 
   const todos = data ? buildTodos(data) : []
@@ -80,6 +81,22 @@ export function AdminDashboard() {
     }
     toast.success('סומן כטופל')
     setFollowing(null)
+    void reload()
+  }
+
+  async function finishGrowth(g: GrowthTodo) {
+    const at = new Date().toISOString()
+    const query =
+      g.kind === 'referral'
+        ? supabase.from('leads').update({ rewarded_at: at }).eq('client_id', g.client_id)
+        : supabase.from('profiles').update({ review_requested_at: at }).eq('id', g.client_id)
+    const { error } = await query
+    if (error) {
+      toast.error('השמירה נכשלה. אפשר לנסות שוב.')
+      return
+    }
+    toast.success('סומן כטופל')
+    setGrowing(null)
     void reload()
   }
 
@@ -181,6 +198,22 @@ export function AdminDashboard() {
               'noopener',
             )
           else navigate('/admin/packages')
+        },
+      })
+    }
+    for (const g of d.growth) {
+      // בלי קישור ביקורת בהגדרות אין מה לשלוח
+      if (g.kind === 'review' && !d.reviewUrl) continue
+      const name = g.full_name.split(' ')[0]
+      const referrer = g.referrer_name?.split(' ')[0]
+      list.push({
+        key: `g-${g.kind}-${g.client_id}`,
+        kind: g.kind,
+        label: g.kind === 'referral' ? `הביאי חברה · ${name} הגיעה דרך ${referrer}` : `לבקש ביקורת · ${name}`,
+        short: g.kind === 'referral' ? `הטבה ל${referrer}` : `ביקורת מ${name}`,
+        onClick: () => {
+          setSheet(null)
+          setGrowing(g)
         },
       })
     }
@@ -337,6 +370,35 @@ export function AdminDashboard() {
             </a>
           )}
           <Button fullWidth onClick={() => void finishFollowUp(following.id)}>
+            טופל
+          </Button>
+        </Sheet>
+      )}
+      {growing && (
+        <Sheet
+          open
+          title={growing.kind === 'referral' ? 'הביאי חברה' : `ביקורת · ${growing.full_name}`}
+          onClose={() => setGrowing(null)}
+        >
+          <p className="mb-3 text-sm text-ink">
+            {growing.kind === 'referral'
+              ? `${growing.full_name} הגיעה דרך ${growing.referrer_name} וסיימה שיעור ראשון. ההטבה לשיקולך.`
+              : 'חמישה שיעורים ומעלה. אחרי השליחה לסמן "טופל", והתזכורת לא תחזור.'}
+          </p>
+          {growing.kind === 'review' && normalizeILPhone(growing.phone) && (
+            <a
+              href={waHref(
+                normalizeILPhone(growing.phone)!,
+                `היי ${growing.full_name.split(' ')[0]}, כיף להתאמן איתך! אם בא לך, ביקורת קצרה בגוגל תעזור לי מאוד: ${data?.reviewUrl}`,
+              )}
+              target="_blank"
+              rel="noreferrer"
+              className="mb-3 block rounded-[var(--radius-btn)] border border-line py-2.5 text-center text-sm font-semibold"
+            >
+              וואטסאפ
+            </a>
+          )}
+          <Button fullWidth onClick={() => void finishGrowth(growing)}>
             טופל
           </Button>
         </Sheet>

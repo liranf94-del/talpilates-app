@@ -5,6 +5,10 @@ import './index.css'
 import App from './App.tsx'
 import { AuthProvider } from '@/hooks/useAuth'
 import { ToastProvider } from '@/components/ui'
+import { captureLead } from '@/lib/lead'
+
+// לפני הניתוב: ההפניה לכניסה מוחקת את הפרמטרים
+captureLead()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
