@@ -315,3 +315,35 @@ export async function sendBookingDeclinedEmail(
     ),
   )
 }
+
+// ============================================================================
+// ללקוחה — טל ביטלה יום שלם, עם הצעות למועד חלופי
+// ============================================================================
+export interface DayCancelledClientEmail extends AdminCancelledClientEmail {
+  reason: string | null
+  alternatives: string[]
+}
+
+export async function sendDayCancelledToClient(
+  to: string,
+  data: DayCancelledClientEmail,
+): Promise<void> {
+  const p = (text: string) =>
+    `<p style="margin:0 0 12px;color:#2C2014;font-size:14px;line-height:1.6;">${esc(text)}</p>`
+  const body =
+    p(`טל נאלצה לבטל את השיעור (${data.serviceName}, ${data.dateText}, ${data.timeText}). לא יהיה חיוב.`) +
+    (data.reason ? p(`מטל: ${data.reason}`) : '') +
+    (data.alternatives.length
+      ? p('מועדים פנויים קרובים:') + data.alternatives.map((a) => p(`• ${a}`)).join('')
+      : '') +
+    cta(data.bookUrl, 'בחירת מועד אחר')
+  await sendEmail(
+    to,
+    'השיעור בוטל',
+    shell(
+      `עדכון לגבי השיעור${data.clientName ? `, ${data.clientName}` : ''}`,
+      'השיעור בוטל על ידי טל.',
+      body,
+    ),
+  )
+}

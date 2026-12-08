@@ -207,6 +207,7 @@ Deno.serve(async (req: Request) => {
       .from('availability')
       .update({ status: 'open', hold_expires_at: null })
       .eq('id', slot.id)
+      .eq('status', newSlotStatus) // לא לפתוח מועד שנחסם בינתיים (ביטול יום)
     return json({ error: 'server_error' }, 500)
   }
 

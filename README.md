@@ -35,6 +35,15 @@ PWA להזמנת שיעורי פילאטיס פרטיים אצל טל הראל. 
 **פריסה נדרשת, לפני מיזוג:**
 `supabase functions deploy cancel-booking create-booking admin-update-booking-status get-tal-address`
 
+## v3 — שלב 4 (יומן וביטול יום)
+
+- יומן: בנייד פס ימים וקפיצה לתאריך; במחשב גריד שבועי, צבע לכל מיקום, קו שעה נוכחית ופאנל פרטים.
+- ביטול יום שלם: בלי חיוב ובלי ניכוי, המועדים נחסמים, מייל עם שלוש הצעות וטיוטות וואטסאפ.
+- ביטול החסימה ב"זמינות" לא פותח מחדש מועדים שכבר נחסמו.
+
+**פריסה נדרשת, לפי הסדר:** להריץ את `supabase/migrations/0018_cancel_day.sql`, ואז
+`supabase functions deploy admin-cancel-day create-booking`. רק אחר כך למזג (המיזוג ל-main פורס את הממשק).
+
 ## סטאק
 
 - **Frontend/PWA:** Vite + React 19 + TypeScript + Tailwind v4 + `vite-plugin-pwa`
