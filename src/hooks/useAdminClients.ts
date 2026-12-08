@@ -1,3 +1,4 @@
+import { israelToday } from '@/lib/time'
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import type { BookingStatus, HealthDeclaration } from '@/lib/types'
@@ -26,11 +27,6 @@ export interface ClientRow {
   nextApproved: ClientBooking | null
 }
 
-function israelToday(): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Jerusalem',
-  }).format(new Date())
-}
 
 /**
  * רשימת הלקוחות של טל + סטטיסטיקות הזמנה לכל אחת. admin בלבד (RLS: is_admin()

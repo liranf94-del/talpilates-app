@@ -1,12 +1,8 @@
+import { israelToday } from '@/lib/time'
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import type { Plan, PunchCard } from '@/lib/types'
 
-function israelToday(): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Jerusalem',
-  }).format(new Date())
-}
 
 export interface PunchCardWithPlan extends PunchCard {
   plan: { title: string } | null

@@ -1,3 +1,4 @@
+import { israelToday } from '@/lib/time'
 import { useMemo, useState } from 'react'
 import { AppShell } from '@/components/AppShell'
 import {
@@ -17,11 +18,6 @@ import { BOOKING_STATUS_LABELS } from '@/lib/types'
 import { cn } from '@/lib/cn'
 import { ClientPackages } from './ClientPackages'
 
-function israelToday(): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Jerusalem',
-  }).format(new Date())
-}
 function waLink(phone: string): string {
   return `https://wa.me/972${phone.replace(/^0/, '').replace(/\D/g, '')}`
 }

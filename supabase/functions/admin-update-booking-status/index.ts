@@ -195,5 +195,28 @@ Deno.serve(async (req: Request) => {
     })
   }
 
-  return json({ booking: updated }, 200)
+  // תוצאה לתצוגה (toast): נוכה מפגש / נרשם תשלום. קריאה בלבד.
+  const { data: used } = await admin
+    .from('punch_card_usages')
+    .select('punch_card_id')
+    .eq('booking_id', booking.id)
+    .is('restored_at', null)
+    .maybeSingle()
+  const { data: card } = used
+    ? await admin
+        .from('punch_cards')
+        .select('id, remaining, total')
+        .eq('id', used.punch_card_id)
+        .maybeSingle()
+    : { data: null }
+  const { data: payment } = await admin
+    .from('payment_records')
+    .select('status, amount_ils')
+    .eq('booking_id', booking.id)
+    .maybeSingle()
+
+  return json(
+    { booking: updated, usage: { deducted: Boolean(used) }, card, payment },
+    200,
+  )
 })

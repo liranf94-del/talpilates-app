@@ -196,3 +196,11 @@ export function IconLogout(props: IconProps) {
     </Svg>
   )
 }
+
+export function IconSearch(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4" />
+    </Svg>
+  )
+}

@@ -204,7 +204,7 @@ Edge Functions חדשות: `admin-cancel-day`, `reschedule-booking`, `send-remin
 ## 9. מעקב
 
 * [x] שלב 1
-* [ ] שלב 2
+* [x] שלב 2
 * [ ] שלב 3
 * [ ] שלב 4
 * [ ] שלב 5

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { ShareSheet } from '@/features/admin/ShareSheet'
 import {
   IconBell,
   IconChat,
@@ -8,6 +9,7 @@ import {
   IconInbox,
   IconLogout,
   IconMenu,
+  IconSearch,
   IconPayment,
   IconSettings,
   IconShield,
@@ -35,7 +37,6 @@ const PAGE_TITLES: Record<string, string> = {
   '/admin/requests': 'בקשות מיוחדות',
   '/admin/plan-requests': 'בקשות חבילה ומנוי',
   '/admin/settings': 'הגדרות',
-  '/admin/share': 'שיתוף',
 }
 
 /**
@@ -55,7 +56,7 @@ export function AppShell({
   const navigate = useNavigate()
   const location = useLocation()
   const { pathname } = location
-  const [sheet, setSheet] = useState<null | 'menu' | 'alerts'>(null)
+  const [sheet, setSheet] = useState<null | 'menu' | 'alerts' | 'share'>(null)
 
   const { unseenCount } = useActiveAnnouncements(!isAdmin)
   const requests = usePendingRequestCount(isAdmin)
@@ -133,7 +134,14 @@ export function AppShell({
         {isAdmin && (
           <div className="hidden h-[54px] items-center justify-between border-b border-line px-6 lg:flex">
             <span className="text-[15px] font-bold">{title}</span>
-            {bell}
+            <div className="flex items-center">
+              <HeaderAction
+                label="חיפוש לקוחה"
+                icon={<IconSearch size={19} />}
+                onClick={() => navigate('/admin/clients')}
+              />
+              {bell}
+            </div>
           </div>
         )}
 
@@ -147,7 +155,12 @@ export function AppShell({
         </main>
       </div>
 
-      <GlassTabBar items={tabs} className={cn(isAdmin && 'lg:hidden')} />
+      <GlassTabBar
+        items={tabs}
+        className={cn(isAdmin && 'lg:hidden')}
+        onAction={() => setSheet('share')}
+      />
+      {sheet === 'share' && <ShareSheet onClose={() => setSheet(null)} />}
 
       <Sheet open={sheet === 'menu'} onClose={() => setSheet(null)} title="תפריט">
         <Menu onClose={() => setSheet(null)} />

@@ -81,7 +81,14 @@ export function BookingWizard() {
     const slug = params.get('service')
     if (!slug || draft.service || !services) return
     const match = services.find((s) => s.slug === slug)
-    if (match) selectService(match)
+    if (!match) return
+    selectService(match)
+    // מזרן באורנית מדלג על שלב המיקום; ביקור בית עדיין צריך כתובת
+    const location = params.get('location')
+    if (match.slug === 'mat' && (location === 'tal_oranit' || location === 'client_home')) {
+      setDraft({ service: match, location })
+      if (location === 'tal_oranit') setStepIndex(2)
+    }
   }, [params, services, draft.service, selectService])
 
   function goNext() {
