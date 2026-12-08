@@ -1,3 +1,4 @@
+import { israelToday } from '@/lib/time'
 import { useNavigate } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
 import { Button, Card, Skeleton } from '@/components/ui'
@@ -27,11 +28,6 @@ function greeting(): { text: string; emoji: string } {
   return { text: 'לילה טוב', emoji: '✨' }
 }
 
-function israelToday(): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Jerusalem',
-  }).format(new Date())
-}
 
 export function HomeScreen() {
   const navigate = useNavigate()

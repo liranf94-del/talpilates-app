@@ -7,9 +7,12 @@ import type { NavItem } from './nav'
 export function GlassTabBar({
   items,
   className,
+  onAction,
 }: {
   items: NavItem[]
   className?: string
+  /** פריט בלי נתיב (path ריק) — פעולה במקום ניווט */
+  onAction?: () => void
 }) {
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -26,9 +29,9 @@ export function GlassTabBar({
         const active = isActive(item, pathname)
         return (
           <button
-            key={item.path}
+            key={item.label}
             type="button"
-            onClick={() => navigate(item.path)}
+            onClick={() => (item.path ? navigate(item.path) : onAction?.())}
             aria-current={active ? 'page' : undefined}
             className={cn(
               'flex h-[52px] w-[66px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[26px] text-[10px] transition-colors',

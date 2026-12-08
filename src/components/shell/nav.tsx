@@ -29,7 +29,7 @@ export const CLIENT_TABS: NavItem[] = [
 export const ADMIN_TABS: NavItem[] = [
   { label: 'דשבורד', path: '/admin', icon: <IconDashboard /> },
   { label: 'יומן', path: '/admin/calendar', icon: <IconCalendar /> },
-  { label: 'שיתוף', path: '/admin/share', icon: <IconPlus size={18} />, primary: true },
+  { label: 'שיתוף', path: '' /* פותח גיליון שיתוף */, icon: <IconPlus size={18} />, primary: true },
   { label: 'לקוחות', path: '/admin/clients', icon: <IconUsers /> },
   { label: 'תשלום', path: '/admin/payments', icon: <IconPayment /> },
 ]

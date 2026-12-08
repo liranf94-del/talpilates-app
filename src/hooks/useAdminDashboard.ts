@@ -1,104 +1,175 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { addDays, israelTimeMs, israelToday } from '@/lib/time'
+import type { BookingLocation } from '@/lib/types'
 
-export interface NextBooking {
+export interface DashLesson {
+  id: string
+  client_id: string
   date: string
   start_time: string
-  location_mode: string
-  client: { full_name: string; phone: string | null } | null
-  service: { name: string; duration_min: number } | null
+  location_mode: BookingLocation
+  status: 'approved' | 'completed' | 'no_show' | 'pending'
+  client: {
+    full_name: string
+    phone: string | null
+    health_declared_at: string | null
+  } | null
+  service: { name: string; slug: string; duration_min: number } | null
+}
+
+export interface DashCard {
+  client_id: string
+  service_slug: string | null
+  location_mode: string | null
+  total: number
+  remaining: number
+  expires_at: string | null
+  status: string
 }
 
 export interface DashboardData {
-  todayCount: number
-  weekCount: number
-  recentCount: number // הזמנות חדשות (7 ימים אחרונים)
-  specialPendingCount: number // בקשות מיוחדות (שיקומי וכו')
-  planPendingCount: number // בקשות חבילה/מנוי ממתינות
-  activeAnnouncementCount: number // הודעות שמוצגות כרגע ללקוחות
-  nextBooking: NextBooking | null
+  now: number
+  today: DashLesson[]
+  next: DashLesson | null
+  /** שיעורים מאושרים שהסתיימו וטרם סומנו */
+  unmarked: DashLesson[]
+  requests: DashLesson[]
+  planRequests: number
+  charges: { count: number; total: number; clients: number }
+  ending: number
+  expiredWithBalance: number
+  cards: DashCard[]
+  /** לקוחות עם שיעור בשבוע הקרוב והצהרה חסרה או בת יותר משנה */
+  health: DashLesson[]
+  openUntil: string | null
+  week: { date: string; open: number }[]
 }
 
-const pad = (n: number) => String(n).padStart(2, '0')
-function israelToday(): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Jerusalem',
-  }).format(new Date())
-}
-function addDays(ymd: string, n: number): string {
-  const d = new Date(`${ymd}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + n)
-  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
+const SELECT =
+  'id, client_id, date, start_time, location_mode, status,' +
+  ' client:profiles(full_name, phone, health_declared_at), service:services(name, slug, duration_min)'
+
+export const lessonStart = (l: DashLesson) => israelTimeMs(l.date, l.start_time)
+export const lessonEnd = (l: DashLesson) =>
+  lessonStart(l) + (l.service?.duration_min ?? 50) * 60_000
+
+/** הכרטיסייה הפעילה שמכסה את השיעור (אותו כלל כמו בשרת). */
+export function cardFor(cards: DashCard[], l: DashLesson): DashCard | undefined {
+  return cards.find(
+    (c) =>
+      c.client_id === l.client_id &&
+      c.status === 'active' &&
+      c.remaining > 0 &&
+      (c.service_slug == null || c.service_slug === l.service?.slug) &&
+      (c.location_mode == null || c.location_mode === l.location_mode) &&
+      (c.expires_at == null || c.expires_at >= l.date),
+  )
 }
 
-/** סיכומים ללוח הבית של טל. קריאות ישירות (admin רואה הכל דרך RLS). */
+async function fetchDashboard(): Promise<DashboardData> {
+  const today = israelToday()
+  const now = Date.now()
+  const yearAgo = now - 365 * 86_400_000
+
+  const results = await Promise.all([
+    // כל המאושרים עד היום (לסימון) וכל מה שקדימה
+    supabase.from('bookings').select(SELECT).eq('status', 'approved')
+      .order('date').order('start_time'),
+    supabase.from('bookings').select(SELECT).eq('date', today)
+      .in('status', ['completed', 'no_show']),
+    supabase.from('bookings').select(SELECT).eq('status', 'pending').order('date'),
+    supabase.from('plan_requests').select('*', { count: 'exact', head: true })
+      .eq('status', 'pending'),
+    supabase.from('payment_records').select('client_id, amount_ils').eq('status', 'pending'),
+    supabase.from('punch_cards')
+      .select('client_id, service_slug, location_mode, total, remaining, expires_at, status')
+      .in('status', ['active', 'expired']).gt('remaining', 0)
+      .order('expires_at', { nullsFirst: false }),
+    supabase.from('availability').select('date').in('status', ['open', 'held', 'booked'])
+      .gte('date', today).order('date', { ascending: false }).limit(1),
+    supabase.from('availability').select('date, start_time').eq('status', 'open')
+      .gte('date', today).lte('date', addDays(today, 6)),
+  ])
+  const failed = results.find((r) => r.error)
+  if (failed) throw failed.error
+
+  const [approvedRes, doneRes, requestsRes, plansRes, chargesRes, cardsRes, lastRes, weekRes] = results
+  const approved = (approvedRes.data ?? []) as unknown as DashLesson[]
+  const done = (doneRes.data ?? []) as unknown as DashLesson[]
+  const charges = (chargesRes.data ?? []) as { client_id: string; amount_ils: number }[]
+  const cards = (cardsRes.data ?? []) as DashCard[]
+  const open = (weekRes.data ?? []) as { date: string; start_time: string }[]
+
+  const expired = (c: DashCard) =>
+    c.status === 'expired' || (c.expires_at != null && c.expires_at < today)
+  const health = new Map<string, DashLesson>()
+  for (const l of approved) {
+    const declared = l.client?.health_declared_at
+    if (
+      lessonEnd(l) > now &&
+      l.date <= addDays(today, 7) &&
+      (!declared || Date.parse(declared) < yearAgo) &&
+      !health.has(l.client_id)
+    )
+      health.set(l.client_id, l)
+  }
+
+  return {
+    now,
+    today: [...approved.filter((l) => l.date === today), ...done].sort((a, b) =>
+      a.start_time.localeCompare(b.start_time),
+    ),
+    next: approved.find((l) => lessonEnd(l) > now) ?? null,
+    unmarked: approved.filter((l) => lessonEnd(l) <= now),
+    requests: (requestsRes.data ?? []) as unknown as DashLesson[],
+    planRequests: plansRes.count ?? 0,
+    charges: {
+      count: charges.length,
+      total: charges.reduce((sum, c) => sum + Number(c.amount_ils), 0),
+      clients: new Set(charges.map((c) => c.client_id)).size,
+    },
+    // מפגש אחרון, או תוקף שמסתיים בשבועיים
+    ending: cards.filter(
+      (c) =>
+        c.status === 'active' &&
+        !expired(c) &&
+        (c.remaining <= 1 || (c.expires_at != null && c.expires_at <= addDays(today, 14))),
+    ).length,
+    expiredWithBalance: cards.filter(expired).length,
+    cards,
+    health: [...health.values()],
+    openUntil: (lastRes.data?.[0] as { date: string } | undefined)?.date ?? null,
+    week: Array.from({ length: 7 }, (_, i) => {
+      const date = addDays(today, i)
+      return {
+        date,
+        open: open.filter((s) => s.date === date && israelTimeMs(date, s.start_time) > now).length,
+      }
+    }),
+  }
+}
+
+/** נתוני הדשבורד של טל. קריאות ישירות (admin רואה הכל דרך RLS). */
 export function useAdminDashboard() {
   const [data, setData] = useState<DashboardData | null>(null)
+  const [failed, setFailed] = useState(false)
 
   const load = useCallback(async () => {
-    const today = israelToday()
-    const weekEnd = addDays(today, 6)
-    const recentSince = new Date(Date.now() - 7 * 86_400_000).toISOString()
-
-    const [todayLessons, weekLessons, recent, special, planReqs, anns, next] =
-      await Promise.all([
-        supabase
-          .from('bookings')
-          .select('*', { count: 'exact', head: true })
-          .eq('status', 'approved')
-          .eq('date', today),
-        supabase
-          .from('bookings')
-          .select('*', { count: 'exact', head: true })
-          .eq('status', 'approved')
-          .gte('date', today)
-          .lte('date', weekEnd),
-        supabase
-          .from('bookings')
-          .select('*', { count: 'exact', head: true })
-          .eq('status', 'approved')
-          .gte('created_at', recentSince),
-        supabase
-          .from('bookings')
-          .select('*', { count: 'exact', head: true })
-          .eq('status', 'pending'),
-        supabase
-          .from('plan_requests')
-          .select('*', { count: 'exact', head: true })
-          .eq('status', 'pending'),
-        supabase
-          .from('announcements')
-          .select('*', { count: 'exact', head: true })
-          .eq('active', true)
-          .lte('starts_on', today)
-          .gte('ends_on', today),
-        supabase
-          .from('bookings')
-          .select(
-            'date, start_time, location_mode, client:profiles(full_name, phone), service:services(name, duration_min)',
-          )
-          .eq('status', 'approved')
-          .gte('date', today)
-          .order('date', { ascending: true })
-          .order('start_time', { ascending: true })
-          .limit(1)
-          .maybeSingle(),
-      ])
-
-    setData({
-      todayCount: todayLessons.count ?? 0,
-      weekCount: weekLessons.count ?? 0,
-      recentCount: recent.count ?? 0,
-      specialPendingCount: special.count ?? 0,
-      planPendingCount: planReqs.count ?? 0,
-      activeAnnouncementCount: anns.count ?? 0,
-      nextBooking: (next.data as unknown as NextBooking) ?? null,
-    })
+    try {
+      setData(await fetchDashboard())
+      setFailed(false)
+    } catch {
+      setFailed(true)
+    }
   }, [])
 
   useEffect(() => {
-    load()
+    void load()
+    // "בעוד X דקות" והשיעור הבא מתעדכנים לבד
+    const timer = window.setInterval(() => void load(), 60_000)
+    return () => window.clearInterval(timer)
   }, [load])
 
-  return { data, loading: data === null, reload: load }
+  return { data, failed, reload: load }
 }

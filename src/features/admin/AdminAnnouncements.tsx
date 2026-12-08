@@ -1,3 +1,4 @@
+import { israelToday } from '@/lib/time'
 import { useState } from 'react'
 import { AppShell } from '@/components/AppShell'
 import { Button, EmptyState, Input, Sheet, Skeleton, useToast } from '@/components/ui'
@@ -7,11 +8,6 @@ import type { Announcement } from '@/lib/types'
 import { formatDateShort } from '@/lib/format'
 import { cn } from '@/lib/cn'
 
-function israelToday(): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Jerusalem',
-  }).format(new Date())
-}
 
 type AnnStatus = 'live' | 'scheduled' | 'ended' | 'archived'
 

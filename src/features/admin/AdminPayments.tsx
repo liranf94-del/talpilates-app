@@ -1,3 +1,4 @@
+import { israelToday } from '@/lib/time'
 import { useEffect, useState } from 'react'
 import { AppShell } from '@/components/AppShell'
 import { Button, EmptyState, Input, Sheet, Skeleton, useToast } from '@/components/ui'
@@ -14,11 +15,6 @@ import {
 import type { PaymentMethod } from '@/lib/types'
 import { cn } from '@/lib/cn'
 
-function israelToday(): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Jerusalem',
-  }).format(new Date())
-}
 
 const METHOD_OPTIONS: PaymentMethod[] = ['bit', 'cash', 'bank_transfer', 'other']
 

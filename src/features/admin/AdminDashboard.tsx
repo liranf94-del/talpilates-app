@@ -1,209 +1,417 @@
+import { Fragment, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
-import { Button, Card, Skeleton } from '@/components/ui'
+import {
+  AttentionBar,
+  Button,
+  Card,
+  HeroCard,
+  ListRow,
+  Sheet,
+  Skeleton,
+  StatCard,
+  TodoItem,
+  TravelRow,
+} from '@/components/ui'
+import { cardFor, lessonEnd, lessonStart, useAdminDashboard } from '@/hooks/useAdminDashboard'
+import type { DashboardData, DashLesson } from '@/hooks/useAdminDashboard'
 import { useAuth } from '@/hooks/useAuth'
-import { useAdminDashboard } from '@/hooks/useAdminDashboard'
-import { normalizeILPhone, telHref, waHref } from '@/lib/contact'
-import { formatDateShort, formatTimeRange } from '@/lib/format'
-import { LOCATION_LABELS } from '@/lib/types'
+import { useSetting } from '@/hooks/useSetting'
+import { cn } from '@/lib/cn'
+import { normalizeILPhone, waHref } from '@/lib/contact'
+import { formatDateLong, formatDateShort, formatPrice, formatTime } from '@/lib/format'
+import { addDays, dayMonth, israelToday, weekdayShort } from '@/lib/time'
+import { LessonActionsSheet } from './LessonActionsSheet'
+import { ShareSheet } from './ShareSheet'
+import { useGenerateAvailability } from './useGenerateAvailability'
 
-/** ברכה לפי שעה בישראל — גם ללוח של טל מגיע בית חם. */
-function greeting(): string {
-  const hour = Number(
-    new Intl.DateTimeFormat('en-GB', {
-      hour: 'numeric',
-      hour12: false,
-      timeZone: 'Asia/Jerusalem',
-    }).format(new Date()),
-  )
-  if (hour >= 5 && hour < 12) return 'בוקר טוב'
-  if (hour >= 12 && hour < 17) return 'צהריים טובים'
-  if (hour >= 17 && hour < 22) return 'ערב טוב'
-  return 'לילה טוב'
+const PLACE: Record<string, string> = {
+  tal_kfar_yona: 'כפר יונה',
+  tal_oranit: 'אורנית',
+  client_home: 'בית הלקוחה',
+  consult: 'ייעוץ',
+}
+const HORIZON_DAYS = 14
+
+const firstName = (l: DashLesson) => l.client?.full_name.split(' ')[0] ?? 'לקוחה'
+const serviceShort = (l: DashLesson) => l.service?.name.replace('פילאטיס ', '') ?? ''
+const lessonLabel = (l: DashLesson) =>
+  `${firstName(l)} ${l.date === israelToday() ? '' : `${dayMonth(l.date)} `}${formatTime(l.start_time)}`
+
+/** "בעוד 20 דק׳" / "עכשיו" / null כשרחוק */
+function countdown(l: DashLesson, now: number): string | null {
+  const minutes = Math.round((lessonStart(l) - now) / 60_000)
+  if (minutes <= 0) return 'עכשיו'
+  if (minutes < 60) return `בעוד ${minutes} דק׳`
+  return null
+}
+
+interface Todo {
+  key: string
+  kind: 'charge' | 'mark' | 'request' | 'health' | 'horizon'
+  label: string
+  /** נוסח קצר לפס "לטיפול" */
+  short: string
+  value?: string
+  onClick: () => void
 }
 
 export function AdminDashboard() {
   const navigate = useNavigate()
   const { profile } = useAuth()
-  const { data, loading } = useAdminDashboard()
-  const firstName = profile?.full_name?.split(' ')[0] ?? 'טל'
-  const next = data?.nextBooking
-  const nextPhone = normalizeILPhone(next?.client?.phone)
-  const needsAttention =
-    (data?.specialPendingCount ?? 0) + (data?.planPendingCount ?? 0) > 0
+  const { data, failed, reload } = useAdminDashboard()
+  const [marking, setMarking] = useState<DashLesson | null>(null)
+  const [sheet, setSheet] = useState<null | 'todo' | 'share'>(null)
+  const { generate, generating } = useGenerateAvailability(() => void reload())
+
+  const todos = data ? buildTodos(data) : []
+
+  function buildTodos(d: DashboardData): Todo[] {
+    const list: Todo[] = []
+    for (const l of d.unmarked)
+      list.push({
+        key: `m-${l.id}`,
+        kind: 'mark',
+        label: `לסמן התקיים · ${lessonLabel(l)}`,
+        short: `לסמן את ${lessonLabel(l)}`,
+        onClick: () => {
+          setSheet(null)
+          setMarking(l)
+        },
+      })
+    if (d.charges.count)
+      list.push({
+        key: 'charges',
+        kind: 'charge',
+        label: d.charges.count === 1 ? 'חיוב פתוח אחד' : `${d.charges.count} חיובים פתוחים`,
+        short: 'חיובים פתוחים',
+        value: formatPrice(d.charges.total),
+        onClick: () => navigate('/admin/payments'),
+      })
+    for (const l of d.requests)
+      list.push({
+        key: `r-${l.id}`,
+        kind: 'request',
+        label: `בקשת תיאום ${serviceShort(l)} · ${firstName(l)}`,
+        short: `בקשת ${serviceShort(l)}`,
+        onClick: () => navigate('/admin/requests'),
+      })
+    if (d.planRequests)
+      list.push({
+        key: 'plans',
+        kind: 'request',
+        label: d.planRequests === 1 ? 'בקשת חבילה אחת' : `${d.planRequests} בקשות חבילה`,
+        short: 'בקשות חבילה',
+        onClick: () => navigate('/admin/plan-requests'),
+      })
+    for (const l of d.health) {
+      const phone = normalizeILPhone(l.client?.phone)
+      const old = Boolean(l.client?.health_declared_at)
+      list.push({
+        key: `h-${l.client_id}`,
+        kind: 'health',
+        label: `הצהרת בריאות ${old ? 'ישנה' : 'חסרה'} · ${firstName(l)}`,
+        short: `הצהרה ${old ? 'ישנה' : 'חסרה'} · ${firstName(l)}`,
+        onClick: () => {
+          // טיוטה בוואטסאפ: טל עורכת ושולחת בעצמה
+          if (phone)
+            window.open(
+              waHref(
+                phone,
+                `היי ${firstName(l)}, לפני השיעור ב${formatDateShort(l.date)} צריך ${old ? 'לעדכן' : 'למלא'} הצהרת בריאות: ${window.location.origin}/profile`,
+              ),
+              '_blank',
+              'noopener',
+            )
+          else navigate('/admin/clients')
+        },
+      })
+    }
+    if (!d.openUntil || d.openUntil < addDays(israelToday(), HORIZON_DAYS))
+      list.push({
+        key: 'horizon',
+        kind: 'horizon',
+        label: d.openUntil ? `פתוח להזמנה רק עד ${dayMonth(d.openUntil)}` : 'אין מועדים פתוחים',
+        short: 'לפתוח מועדים',
+        onClick: () => void generate(),
+      })
+    return list
+  }
+
+  const todoRows = todos.map((t) => (
+    <TodoItem key={t.key} kind={t.kind} label={t.label} value={t.value} onClick={t.onClick} />
+  ))
 
   return (
     <AppShell>
-      <div className="mx-auto w-full max-w-md px-5 py-8">
+      <div className="mx-auto flex w-full max-w-md flex-col gap-3 px-4 py-4 lg:max-w-none lg:px-6">
         <header>
-          <p className="text-sm text-muted">{greeting()},</p>
-          <h1 className="text-2xl font-extrabold text-ink">{firstName} 👋</h1>
+          <h1 className="text-[22px] font-extrabold">
+            היי, {profile?.full_name?.split(' ')[0] ?? 'טל'}
+          </h1>
+          <p className="text-[13px] text-muted">
+            {formatDateLong(israelToday())}
+            {data &&
+              ` · ${data.today.length === 1 ? 'שיעור אחד היום' : `${data.today.length} שיעורים היום`}`}
+          </p>
         </header>
 
-        {loading ? (
-          <div className="mt-6 space-y-3">
-            <Skeleton className="h-24" />
-            <Skeleton className="h-20" />
-            <div className="grid grid-cols-2 gap-3">
-              <Skeleton className="h-24" />
-              <Skeleton className="h-24" />
-            </div>
+        {failed && (
+          <div className="flex items-center justify-between gap-3 rounded-[var(--radius-card)] bg-danger-soft px-4 py-3 text-sm text-danger">
+            <span>{data ? 'הנתונים לא התעדכנו.' : 'לא הצלחנו לטעון את הנתונים.'}</span>
+            <button type="button" className="font-bold underline" onClick={() => void reload()}>
+              ניסיון חוזר
+            </button>
           </div>
-        ) : (
-          <div className="mt-6 space-y-4">
-            {/* השיעור הבא — המידע המרכזי, עם קיצורי קשר */}
-            <Card className="border border-line border-r-4 border-r-accent">
-              <div className="text-sm font-semibold text-muted">השיעור הבא</div>
-              {next ? (
-                <div className="mt-2">
-                  <div className="text-lg font-bold text-ink">
-                    {next.client?.full_name ?? 'לקוחה'} ·{' '}
-                    {next.service?.name ?? ''}
-                  </div>
-                  <div className="mt-0.5 text-sm text-accent">
-                    {formatDateShort(next.date)} ·{' '}
-                    {formatTimeRange(
-                      next.start_time,
-                      next.service?.duration_min ?? 50,
-                    )}
-                  </div>
-                  <div className="mt-0.5 text-xs text-muted">
-                    {LOCATION_LABELS[next.location_mode] ?? ''}
-                  </div>
-                  {nextPhone && (
-                    <div className="mt-3 flex gap-2">
-                      <a
-                        href={waHref(nextPhone)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="rounded-full bg-accent-soft px-3 py-1.5 text-sm font-medium text-accent"
-                      >
-                        וואטסאפ
-                      </a>
-                      <a
-                        href={telHref(nextPhone)}
-                        className="rounded-full bg-accent-soft px-3 py-1.5 text-sm font-medium text-accent"
-                      >
-                        התקשרות
-                      </a>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <p className="mt-2 text-sm text-muted">
-                  אין שיעורים קרובים. אפשר לפתוח זמינות חדשה 🙂
-                </p>
-              )}
-            </Card>
+        )}
 
-            {/* שיעורים היום / השבוע / הזמנות חדשות */}
-            <div className="grid grid-cols-3 gap-3">
-              <StatTile value={data?.todayCount ?? 0} label="היום" />
-              <StatTile value={data?.weekCount ?? 0} label="השבוע" />
-              <StatTile value={data?.recentCount ?? 0} label="הזמנות חדשות" />
+        {!data ? (
+          !failed && (
+            <div className="space-y-3">
+              <Skeleton className="h-44" />
+              <Skeleton className="h-24" />
+              <Skeleton className="h-40" />
+            </div>
+          )
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3 lg:gap-3.5">
+              <div className="col-span-2 *:h-full lg:col-span-1">
+                <NextLesson data={data} onMark={setMarking} />
+              </div>
+              <StatCard
+                title="חובות"
+                onClick={() => navigate('/admin/payments')}
+                stats={[
+                  {
+                    value: formatPrice(data.charges.total),
+                    label: data.charges.clients === 1 ? 'לקוחה אחת' : `${data.charges.clients} לקוחות`,
+                  },
+                ]}
+              />
+              <StatCard
+                title="עומדים להסתיים"
+                onClick={() => navigate('/admin/packages')}
+                stats={[
+                  {
+                    value: data.ending,
+                    label: (
+                      <>
+                        כרטיסיות
+                        {data.expiredWithBalance > 0 && (
+                          <span className="text-warn"> · {data.expiredWithBalance} פג תוקף</span>
+                        )}
+                      </>
+                    ),
+                  },
+                ]}
+              />
             </div>
 
-            {/* דורש טיפול — בקשות מיוחדות + בקשות חבילה/מנוי */}
-            {needsAttention && (
-              <div className="space-y-2">
-                {(data?.specialPendingCount ?? 0) > 0 && (
-                  <AttentionRow
-                    count={data!.specialPendingCount}
-                    label="בקשות מיוחדות לטיפול"
-                    onClick={() => navigate('/admin/requests')}
-                  />
-                )}
-                {(data?.planPendingCount ?? 0) > 0 && (
-                  <AttentionRow
-                    count={data!.planPendingCount}
-                    label="בקשות חבילה ומנוי ממתינות"
-                    onClick={() => navigate('/admin/plan-requests')}
-                  />
-                )}
+            {todos.length > 0 && (
+              <div className="lg:hidden">
+                <AttentionBar
+                  count={todos.length}
+                  items={todos.slice(0, 2).map((t) => t.short)}
+                  onClick={() => setSheet('todo')}
+                />
               </div>
             )}
 
-            {/* הודעות פעילות — מה הלקוחות רואות עכשיו */}
-            {(data?.activeAnnouncementCount ?? 0) > 0 && (
-              <button
-                onClick={() => navigate('/admin/announcements')}
-                className="flex w-full items-center justify-between gap-3 rounded-2xl bg-accent-soft/70 px-4 py-3 text-right transition-transform active:scale-[0.99]"
-              >
-                <span className="text-sm font-medium text-ink">
-                  📣{' '}
-                  {data!.activeAnnouncementCount === 1
-                    ? 'הודעה אחת מוצגת כרגע ללקוחות'
-                    : `${data!.activeAnnouncementCount} הודעות מוצגות כרגע ללקוחות`}
-                </span>
-                <span aria-hidden className="text-accent">
-                  ‹
-                </span>
-              </button>
-            )}
-
-            {/* פעולות מהירות */}
-            <div className="grid grid-cols-2 gap-3 pt-1">
-              <Button onClick={() => navigate('/admin/calendar')}>
-                צפייה ביומן
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => navigate('/admin/availability')}
-              >
-                ניהול זמינות
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => navigate('/admin/announcements')}
-              >
-                📣 הודעה ללקוחות
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => navigate('/admin/clients')}
-              >
-                לקוחות
-              </Button>
+            <div className="grid gap-3.5 lg:grid-cols-3 lg:items-start">
+              <TodayLessons data={data} onMark={setMarking} />
+              <Card title="לטיפול" className="hidden lg:block">
+                {todos.length ? todoRows : <p className="text-sm text-muted">הכול מטופל.</p>}
+              </Card>
+              <div className="hidden lg:block">
+                <Horizon
+                  data={data}
+                  generating={generating}
+                  onGenerate={() => void generate()}
+                  onShare={() => setSheet('share')}
+                />
+              </div>
             </div>
-          </div>
+          </>
         )}
       </div>
+
+      <Sheet open={sheet === 'todo'} onClose={() => setSheet(null)} title="לטיפול">
+        {todos.length ? todoRows : <p className="text-sm text-muted">הכול מטופל.</p>}
+      </Sheet>
+      {sheet === 'share' && <ShareSheet onClose={() => setSheet(null)} />}
+      {marking && (
+        <LessonActionsSheet
+          booking={marking}
+          initialMode="complete"
+          onDone={() => void reload()}
+          onClose={() => setMarking(null)}
+        />
+      )}
     </AppShell>
   )
 }
 
-function StatTile({ value, label }: { value: number; label: string }) {
+function NextLesson({ data, onMark }: { data: DashboardData; onMark: (l: DashLesson) => void }) {
+  const l = data.next
+  if (!l)
+    return (
+      <HeroCard>
+        <div className="text-sm font-bold">השיעור הבא</div>
+        <p className="mt-3 text-sm text-white/70">אין שיעורים קרובים.</p>
+      </HeroCard>
+    )
+  const card = cardFor(data.cards, l)
+  const phone = normalizeILPhone(l.client?.phone)
+  const soon = countdown(l, data.now)
   return (
-    <div className="rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-soft">
-      <div className="text-2xl font-extrabold tabular-nums text-ink">{value}</div>
-      <div className="mt-0.5 text-xs text-muted">{label}</div>
-    </div>
+    <HeroCard>
+      <div className="flex items-center justify-between gap-2 text-sm font-bold">
+        <span>השיעור הבא</span>
+        <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-semibold tabular-nums">
+          {soon ?? (l.date === israelToday() ? 'היום' : formatDateShort(l.date))}
+        </span>
+      </div>
+      <div className="mt-2 flex items-baseline gap-2.5">
+        <span className="num text-4xl">{formatTime(l.start_time)}</span>
+        <span className="min-w-0 truncate text-[17px] font-bold">{l.client?.full_name}</span>
+      </div>
+      <div className="text-[13px] text-white/70">
+        {l.service?.name} · {PLACE[l.location_mode]} ·{' '}
+        {card ? `נשארו ${card.remaining} מתוך ${card.total}` : 'שיעור בודד'}
+      </div>
+      <div className="mt-3 flex gap-2">
+        <button
+          type="button"
+          onClick={() => onMark(l)}
+          className="h-[42px] flex-1 rounded-[var(--radius-btn)] bg-white text-sm font-bold text-black"
+        >
+          ✓ התקיים
+        </button>
+        {phone && (
+          <a
+            href={waHref(phone)}
+            target="_blank"
+            rel="noreferrer"
+            className="grid h-[42px] place-items-center rounded-[var(--radius-btn)] border border-white/25 px-4 text-sm"
+          >
+            וואטסאפ
+          </a>
+        )}
+      </div>
+    </HeroCard>
   )
 }
 
-function AttentionRow({
-  count,
-  label,
-  onClick,
-}: {
-  count: number
-  label: string
-  onClick: () => void
-}) {
+function TodayLessons({ data, onMark }: { data: DashboardData; onMark: (l: DashLesson) => void }) {
+  const navigate = useNavigate()
+  const [place, setPlace] = useState('all')
+  const travel = useSetting<number>('travel_buffer_min')
+  const places = [...new Set(data.today.map((l) => l.location_mode))]
+  // סינון שנשאר על מיקום שאין היום שקול ל"הכל"
+  const active = places.some((p) => p === place) ? place : 'all'
+  const lessons = data.today.filter((l) => active === 'all' || l.location_mode === active)
+
   return (
-    <button
-      onClick={onClick}
-      className="flex w-full items-center justify-between rounded-[var(--radius-card)] bg-accent p-4 text-right text-white shadow-pop transition-transform active:scale-[0.99]"
-    >
-      <div className="flex items-center gap-3">
-        <span className="grid h-10 w-10 place-items-center rounded-full bg-white/15 text-xl font-extrabold tabular-nums">
-          {count}
-        </span>
-        <span className="text-sm font-semibold">{label}</span>
+    <Card>
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <h2 className="text-[15px] font-bold">שיעורים היום</h2>
+        <button type="button" onClick={() => navigate('/admin/calendar')} className="text-xs font-semibold underline">
+          ליומן
+        </button>
       </div>
-      <span aria-hidden className="text-xl opacity-80">
-        ←
-      </span>
-    </button>
+      {places.length > 1 && (
+        <select
+          aria-label="סינון לפי מיקום"
+          value={active}
+          onChange={(e) => setPlace(e.target.value)}
+          className="mb-2 hidden rounded-full border border-line bg-card px-2.5 py-1 text-xs lg:block"
+        >
+          <option value="all">כל המיקומים</option>
+          {places.map((p) => (
+            <option key={p} value={p}>
+              {PLACE[p]}
+            </option>
+          ))}
+        </select>
+      )}
+      {lessons.length === 0 && <p className="text-sm text-muted">אין שיעורים היום.</p>}
+      {lessons.map((l, i) => {
+        const prev = lessons[i - 1]
+        const moved = active === 'all' && prev && prev.location_mode !== l.location_mode
+        const card = cardFor(data.cards, l)
+        const toMark = l.status === 'approved' && lessonEnd(l) <= data.now
+        return (
+          <Fragment key={l.id}>
+            {moved && (
+              <TravelRow
+                to={l.location_mode === 'client_home' ? `לבית של ${firstName(l)}` : `ל${PLACE[l.location_mode]}`}
+                minutes={typeof travel === 'number' ? travel : undefined}
+              />
+            )}
+            <ListRow
+              time={formatTime(l.start_time)}
+              title={l.client?.full_name ?? 'לקוחה'}
+              subtitle={`${serviceShort(l)} · ${PLACE[l.location_mode]}`}
+              statusWarn={toMark}
+              status={
+                l.status === 'completed' ? 'התקיים' : l.status === 'no_show' ? 'לא הגיעה' : toMark ? 'לסמן ‹' : 'בודד'
+              }
+              progress={
+                l.status === 'approved' && !toMark && card
+                  ? { value: card.remaining, total: card.total }
+                  : undefined
+              }
+              onClick={toMark ? () => onMark(l) : () => navigate('/admin/calendar')}
+            />
+          </Fragment>
+        )
+      })}
+    </Card>
+  )
+}
+
+function Horizon({
+  data,
+  generating,
+  onGenerate,
+  onShare,
+}: {
+  data: DashboardData
+  generating: boolean
+  onGenerate: () => void
+  onShare: () => void
+}) {
+  const max = Math.max(1, ...data.week.map((d) => d.open))
+  return (
+    <Card title="פתוח להזמנה עד" onAdd={onGenerate} addLabel="פתיחת מועדים">
+      <div className={cn('num text-[34px]', !data.openUntil && 'text-warn')}>
+        {data.openUntil ? dayMonth(data.openUntil) : 'אין'}
+      </div>
+      <div className="text-xs text-muted">מועדים פנויים ב־7 הימים הקרובים</div>
+      <div
+        role="img"
+        aria-label={`מועדים פנויים לפי יום: ${data.week.map((d) => d.open).join(', ')}`}
+        className="mt-3.5 grid h-[92px] grid-cols-7 items-end gap-1.5"
+      >
+        {data.week.map((d) => (
+          <i
+            key={d.date}
+            title={String(d.open)}
+            className={cn('rounded-t-md', d.open === max ? 'bg-accent' : 'bg-line')}
+            style={{ height: `${Math.max(4, (d.open / max) * 100)}%` }}
+          />
+        ))}
+      </div>
+      <div className="mt-1 grid grid-cols-7 gap-1.5 text-center text-[11px] text-muted">
+        {data.week.map((d) => (
+          <span key={d.date}>{weekdayShort(d.date)}</span>
+        ))}
+      </div>
+      <Button fullWidth size="sm" className="mt-3.5" onClick={onShare}>
+        שיתוף שעות פנויות בוואטסאפ
+      </Button>
+      {generating && <p className="mt-2 text-xs text-muted">פותחת מועדים…</p>}
+    </Card>
   )
 }

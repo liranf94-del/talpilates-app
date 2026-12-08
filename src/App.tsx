@@ -22,7 +22,6 @@ import { AvailabilityManager } from '@/features/admin/AvailabilityManager'
 import { NoAccess } from '@/features/admin/NoAccess'
 import { AdminSettings } from '@/features/admin/AdminSettings'
 import { readNext, safeNext } from '@/lib/authNext'
-import { ComingSoon } from '@/components/ComingSoon'
 import { AppSplash } from '@/components/AppSplash'
 
 export default function App() {
@@ -112,8 +111,6 @@ export default function App() {
         path="/admin/settings"
         element={requireAdmin(<AdminSettings />)}
       />
-
-      <Route path="/admin/share" element={requireAdmin(<ComingSoon title="שיתוף שעות פנויות" />)} />
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

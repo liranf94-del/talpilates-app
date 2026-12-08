@@ -1,3 +1,4 @@
+import { israelToday } from '@/lib/time'
 import { useEffect, useMemo, useState } from 'react'
 import { AppShell } from '@/components/AppShell'
 import { Button, Card, Sheet, Skeleton, useToast } from '@/components/ui'
@@ -5,7 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { useAdminCalendar } from '@/hooks/useAdminCalendar'
 import type { CalBlock, CalBooking, CalSlot } from '@/hooks/useAdminCalendar'
 import { useBookingPayment } from '@/hooks/usePayments'
-import { useLessonPackageCoverage } from '@/hooks/usePackages'
+import { LessonActionsSheet } from './LessonActionsSheet'
 import { PAYMENT_METHOD_LABELS } from '@/lib/types'
 import { formatPrice } from '@/lib/format'
 import { normalizeILPhone, telHref, waHref } from '@/lib/contact'
@@ -22,11 +23,6 @@ function addDays(s: string, n: number): string {
   const d = new Date(`${s}T12:00:00Z`)
   d.setUTCDate(d.getUTCDate() + n)
   return ymd(d)
-}
-function israelToday(): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Jerusalem',
-  }).format(new Date())
 }
 function weekStartOf(s: string): string {
   const d = new Date(`${s}T12:00:00Z`)
@@ -55,7 +51,6 @@ export function AdminCalendar() {
   const [decidingId, setDecidingId] = useState<string | null>(null)
   const [actionTarget, setActionTarget] = useState<CalBooking | null>(null)
   const [detailTarget, setDetailTarget] = useState<CalBooking | null>(null)
-  const [acting, setActing] = useState(false)
 
   const isCurrentWeek = weekStart === weekStartOf(israelToday())
   const days = useMemo(
@@ -76,41 +71,6 @@ export function AdminCalendar() {
       return
     }
     toast.success(decision === 'approved' ? 'השיעור אושר ✓' : 'הבקשה נדחתה')
-    reload()
-  }
-
-  async function runAction(
-    id: string,
-    action: 'complete' | 'no_show' | 'admin_cancel',
-    paidMethod?: string,
-  ) {
-    setActing(true)
-    const { data: res, error } = await supabase.functions.invoke(
-      'admin-update-booking-status',
-      {
-        body: {
-          booking_id: id,
-          action,
-          // "שולם?" — רלוונטי רק להושלם; קובע אם החיוב נרשם כשולם או ממתין
-          ...(action === 'complete' && paidMethod
-            ? { paid_method: paidMethod }
-            : {}),
-        },
-      },
-    )
-    setActing(false)
-    setActionTarget(null)
-    if (error || !res?.booking) {
-      toast.error('הפעולה נכשלה. אפשר לנסות שוב.')
-      return
-    }
-    toast.success(
-      action === 'complete'
-        ? 'סומן כהושלם'
-        : action === 'no_show'
-          ? 'סומן כאי-הגעה'
-          : 'השיעור בוטל',
-    )
     reload()
   }
 
@@ -222,12 +182,9 @@ export function AdminCalendar() {
       </div>
 
       {actionTarget && (
-        <AdminActionsSheet
+        <LessonActionsSheet
           booking={actionTarget}
-          acting={acting}
-          onAction={(action, paidMethod) =>
-            runAction(actionTarget.id, action, paidMethod)
-          }
+          onDone={reload}
           onClose={() => setActionTarget(null)}
         />
       )}
@@ -612,215 +569,6 @@ function PaymentContext({ bookingId }: { bookingId: string }) {
         </span>
       </div>
     </div>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// גיליון פעולות אדמין על שיעור מאושר
-// ---------------------------------------------------------------------------
-const PAID_OPTIONS: { value: string; label: string }[] = [
-  { value: 'bit', label: 'ביט' },
-  { value: 'cash', label: 'מזומן' },
-  { value: 'bank_transfer', label: 'העברה' },
-  { value: 'not_yet', label: 'עדיין לא' },
-]
-
-function AdminActionsSheet({
-  booking,
-  acting,
-  onAction,
-  onClose,
-}: {
-  booking: CalBooking
-  acting: boolean
-  onAction: (a: 'complete' | 'no_show' | 'admin_cancel', paidMethod?: string) => void
-  onClose: () => void
-}) {
-  const [mode, setMode] = useState<
-    'menu' | 'complete' | 'no_show' | 'admin_cancel'
-  >('menu')
-  const [paidMethod, setPaidMethod] = useState('bit')
-
-  // האם יש חבילה פעילה שמכסה את השיעור? קובע אם בכלל שואלים "שולם?"
-  const coverage = useLessonPackageCoverage({
-    clientId: booking.client_id,
-    serviceSlug: booking.service?.slug ?? null,
-    locationMode: booking.location_mode,
-    enabled: mode === 'complete',
-  })
-
-  if (mode === 'complete') {
-    const covered = coverage === 'covered'
-    return (
-      <Sheet open variant="center" title="סימון כהושלם" onClose={onClose}>
-        {coverage === 'checking' ? (
-          <p className="text-sm text-muted">בודקת אם יש חבילה פעילה…</p>
-        ) : covered ? (
-          // מכוסה בחבילה: אין שאלת תשלום — הרכישה של החבילה היא התשלום
-          <p className="rounded-2xl bg-accent-soft/70 px-4 py-3 text-sm font-medium text-ink">
-            🎟️ השיעור ינוכה מהחבילה הפעילה של הלקוחה — לא יירשם חיוב.
-          </p>
-        ) : (
-          <>
-            <p className="text-sm text-muted">
-              אין ללקוחה חבילה פעילה לשיעור הזה — נרשם תשלום על שיעור בודד.
-            </p>
-            <div className="mt-4">
-              <div className="mb-1 text-sm font-medium text-ink">שולם?</div>
-              <div className="flex flex-wrap gap-2">
-                {PAID_OPTIONS.map((o) => (
-                  <button
-                    key={o.value}
-                    onClick={() => setPaidMethod(o.value)}
-                    className={cn(
-                      'rounded-full px-3.5 py-2 text-sm font-medium transition-colors',
-                      paidMethod === o.value
-                        ? 'bg-accent text-white'
-                        : 'border border-line bg-bg text-ink',
-                    )}
-                  >
-                    {o.label}
-                  </button>
-                ))}
-              </div>
-              {paidMethod === 'not_yet' && (
-                <p className="mt-2 text-xs text-muted">
-                  יירשם חיוב ממתין — יופיע במסך "תשלומים" עד שיסומן כשולם.
-                </p>
-              )}
-            </div>
-          </>
-        )}
-        <div className="mt-5 flex gap-3">
-          <Button
-            fullWidth
-            loading={acting}
-            disabled={coverage === 'checking'}
-            onClick={() =>
-              onAction('complete', covered ? undefined : paidMethod)
-            }
-          >
-            סימון כהושלם
-          </Button>
-          <Button
-            variant="secondary"
-            fullWidth
-            disabled={acting}
-            onClick={() => setMode('menu')}
-          >
-            חזרה
-          </Button>
-        </div>
-      </Sheet>
-    )
-  }
-
-  if (mode === 'no_show') {
-    return (
-      <Sheet open variant="center" title="סימון אי-הגעה" onClose={onClose}>
-        <p className="text-sm text-muted">
-          הלקוחה תסומן כאי-הגעה — ייחשב כשיעור שנוצל. אם אין חבילה פעילה,
-          יירשם חיוב ממתין במסך "תשלומים" (אפשר לוותר עליו שם).
-        </p>
-        <div className="mt-5 flex gap-3">
-          <Button
-            variant="danger"
-            fullWidth
-            loading={acting}
-            onClick={() => onAction('no_show')}
-          >
-            סימון אי-הגעה
-          </Button>
-          <Button
-            variant="secondary"
-            fullWidth
-            disabled={acting}
-            onClick={() => setMode('menu')}
-          >
-            חזרה
-          </Button>
-        </div>
-      </Sheet>
-    )
-  }
-
-  if (mode === 'admin_cancel') {
-    return (
-      <Sheet open variant="center" title="ביטול שיעור" onClose={onClose}>
-        <p className="text-sm text-muted">
-          השיעור יבוטל על ידי טל והמועד יתפנה להזמנה מחדש.
-        </p>
-        <div className="mt-5 flex gap-3">
-          <Button
-            variant="danger"
-            fullWidth
-            loading={acting}
-            onClick={() => onAction('admin_cancel')}
-          >
-            ביטול השיעור
-          </Button>
-          <Button
-            variant="secondary"
-            fullWidth
-            disabled={acting}
-            onClick={() => setMode('menu')}
-          >
-            חזרה
-          </Button>
-        </div>
-      </Sheet>
-    )
-  }
-
-  const time = formatTimeRange(
-    booking.start_time,
-    booking.service?.duration_min ?? 50,
-  )
-  return (
-    <Sheet
-      open
-      title={`${booking.client?.full_name ?? 'לקוחה'} · ${time}`}
-      onClose={onClose}
-    >
-      <div className="space-y-1 pb-2">
-        <ActionRow
-          label="סימון כהושלם"
-          loading={acting}
-          onClick={() => setMode('complete')}
-        />
-        <ActionRow label="סימון אי-הגעה" onClick={() => setMode('no_show')} />
-        <ActionRow
-          label="ביטול שיעור"
-          danger
-          onClick={() => setMode('admin_cancel')}
-        />
-      </div>
-    </Sheet>
-  )
-}
-
-function ActionRow({
-  label,
-  onClick,
-  danger,
-  loading,
-}: {
-  label: string
-  onClick: () => void
-  danger?: boolean
-  loading?: boolean
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={loading}
-      className={cn(
-        'block w-full rounded-2xl px-4 py-3.5 text-right font-medium transition-colors disabled:opacity-50',
-        danger ? 'text-danger hover:bg-danger/5' : 'text-ink hover:bg-surface',
-      )}
-    >
-      {label}
-    </button>
   )
 }
 

@@ -23,7 +23,7 @@ Vite + React + TS + Tailwind v4, Supabase backend, Grow payments. אירוח: Cl
 
 ## מבנה
 
-- `src/lib/` — supabase client, types (נגזר מהסכמה), format (תאריך/שעה/מחיר בעברית), cn (בלי tailwind-merge: לא לדרוס צבע/ריווח של רכיב דרך className), authNext (יעד אחרי כניסה).
+- `src/lib/` — supabase client, types (נגזר מהסכמה), format (תאריך/שעה/מחיר בעברית), time (תאריכים לפי שעון ישראל), cn (בלי tailwind-merge: לא לדרוס צבע/ריווח של רכיב דרך className), authNext (יעד אחרי כניסה).
 - `src/components/ui/` — Button, Card, Sheet, Toast, Skeleton, Input, EmptyState, Calendar, StatCard, HeroCard, LessonPass, PunchCard, ListRow, TravelRow, AttentionBar, SlotChip, TodoItem.
 - `src/components/shell/` — Header, GlassTabBar, SideRail, nav (פריטי הניווט). המעטפת: `src/components/AppShell.tsx`.
 - `docs/` — אפיון v3 והדמיות (`docs/design/`).
