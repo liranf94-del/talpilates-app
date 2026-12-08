@@ -400,3 +400,62 @@ export function sendCardRenewalEmail(
     ),
   )
 }
+
+// ============================================================================
+// החלפת מועד (לטל ולמתאמנת) ורשימת המתנה
+// ============================================================================
+export interface RescheduledEmail {
+  clientName: string
+  clientPhone: string
+  serviceName: string
+  oldText: string
+  newText: string
+  locationText: string
+  myLessonsUrl: string
+  adminUrl: string
+}
+
+export async function sendRescheduledEmails(
+  clientEmail: string,
+  data: RescheduledEmail,
+): Promise<void> {
+  const rows =
+    row('שירות', data.serviceName) +
+    row('מועד חדש', data.newText) +
+    row('במקום', data.oldText) +
+    row('מיקום', data.locationText)
+  await sendEmail(
+    Deno.env.get('ADMIN_NOTIFICATION_EMAIL') ?? '',
+    'שיעור הוזז',
+    shell(
+      'שיעור הוזז',
+      'המתאמנת החליפה מועד.',
+      table(row('שם', data.clientName) + row('טלפון', data.clientPhone) + rows) +
+        cta(data.adminUrl, 'צפייה ביומן'),
+    ),
+  )
+  await sendEmail(
+    clientEmail,
+    'מועד השיעור שלך עודכן',
+    shell(
+      'המועד עודכן',
+      'אלה הפרטים החדשים.',
+      table(rows) + cta(data.myLessonsUrl, 'צפייה בשיעורים שלי'),
+    ),
+  )
+}
+
+export function sendWaitlistEmail(
+  to: string,
+  data: { clientName: string; slotText: string; bookUrl: string },
+): Promise<boolean> {
+  return sendEmail(
+    to,
+    'התפנה מועד',
+    shell(
+      `התפנה מועד${data.clientName ? `, ${data.clientName}` : ''}`,
+      'מי שמזמינה ראשונה מקבלת.',
+      table(row('מועד', data.slotText)) + cta(data.bookUrl, 'להזמנת המועד'),
+    ),
+  )
+}

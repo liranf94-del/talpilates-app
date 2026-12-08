@@ -12,6 +12,8 @@ import { supabase } from '@/lib/supabase'
 import { lessonStartMs } from '@/lib/cancellation'
 import { ArrivalSheet } from './ArrivalSheet'
 import { CancelSheet } from './CancelSheet'
+import { RescheduleSheet } from './RescheduleSheet'
+import { WaitlistList } from './Waitlist'
 import { useMyBookings } from '@/hooks/useMyBookings'
 import type { MyBooking } from '@/hooks/useMyBookings'
 import { useBookingPayment } from '@/hooks/usePayments'
@@ -49,6 +51,7 @@ export function MyLessons() {
   const [addresses, setAddresses] = useState<AddressMap>({})
   const [detail, setDetail] = useState<MyBooking | null>(null)
   const [cancelTarget, setCancelTarget] = useState<MyBooking | null>(null)
+  const [moveTarget, setMoveTarget] = useState<MyBooking | null>(null)
   const business = useSetting<{ phone?: string }>('business')
   const talPhone = normalizeILPhone(business?.phone)
 
@@ -76,6 +79,8 @@ export function MyLessons() {
     const past: MyBooking[] = []
     const closed: MyBooking[] = []
     for (const b of bookings ?? []) {
+      // שיעור שהוזז מופיע במועד החדש בלבד
+      if (b.cancellation_type === 'rescheduled') continue
       if (b.status === 'pending') pending.push(b)
       // דיוק לרמת שעה (לא רק תאריך) — כדי ששיעור של היום שכבר התחיל לא
       // יופיע כ"קרוב" בזמן שגיליון הפרטים כבר לא מציע ביטול/יומן.
@@ -124,6 +129,8 @@ export function MyLessons() {
           </div>
         )}
 
+        <WaitlistList />
+
         {groups.map((group) => (
           <section key={group.key} className="mt-7">
             <h2 className="mb-2 text-sm font-semibold text-ink/70">
@@ -149,10 +156,22 @@ export function MyLessons() {
           addresses={addresses}
           talPhone={talPhone}
           onClose={() => setDetail(null)}
+          onReschedule={() => {
+            setMoveTarget(detail)
+            setDetail(null)
+          }}
           onCancel={() => {
             setCancelTarget(detail)
             setDetail(null)
           }}
+        />
+      )}
+
+      {moveTarget && (
+        <RescheduleSheet
+          booking={moveTarget}
+          onDone={reload}
+          onClose={() => setMoveTarget(null)}
         />
       )}
 
@@ -240,12 +259,14 @@ function LessonDetailSheet({
   talPhone,
   onClose,
   onCancel,
+  onReschedule,
 }: {
   booking: MyBooking
   addresses: AddressMap
   talPhone: string | null
   onClose: () => void
   onCancel: () => void
+  onReschedule: () => void
 }) {
   const badge = STATUS_BADGE[booking.status] ?? {
     label: booking.status,
@@ -377,6 +398,12 @@ function LessonDetailSheet({
               לתשלום מול טל
             </a>
           </div>
+        )}
+
+        {isCancellable(booking) && (
+          <Button variant="secondary" fullWidth className="mt-4" onClick={onReschedule}>
+            החלפת מועד
+          </Button>
         )}
 
         {isCancellable(booking) ? (

@@ -15,6 +15,7 @@ import { DateTimeStep } from './steps/DateTimeStep'
 import { HealthStep } from './steps/HealthStep'
 import { SummaryStep } from './steps/SummaryStep'
 import { BitPrepay } from './BitPrepay'
+import { WaitlistButton } from '@/features/client/Waitlist'
 
 type StepId = 'service' | 'location' | 'datetime' | 'health' | 'summary'
 
@@ -287,6 +288,9 @@ export function BookingWizard() {
             onPickDate={pickDate}
             onPickSlot={pickSlot}
           />
+        )}
+        {current === 'datetime' && draft.service && draft.location && (
+          <WaitlistButton service={draft.service.slug} location={draft.location} />
         )}
 
         {current === 'health' && <HealthStep onDone={goNext} />}
