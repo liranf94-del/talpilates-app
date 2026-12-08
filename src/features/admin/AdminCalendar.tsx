@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
 import { Sheet, Skeleton, useToast } from '@/components/ui'
 import { useAdminCalendar } from '@/hooks/useAdminCalendar'
+import { useIsDesktop } from '@/hooks/useIsDesktop'
 import type { CalBooking, CalSlot } from '@/hooks/useAdminCalendar'
 import { cn } from '@/lib/cn'
 import { formatDateLong } from '@/lib/format'
@@ -15,19 +16,6 @@ import { ACTIVE, bookingEndMs, DayAgenda, DayStrip, useSwipe } from './calendar/
 import { SlotSheet } from './calendar/SlotSheet'
 import { LocationLegend, WeekGrid } from './calendar/WeekGrid'
 import { LessonActionsSheet } from './LessonActionsSheet'
-
-const DESKTOP = '(min-width: 64rem)' // lg
-
-function useIsDesktop(): boolean {
-  const [desktop, setDesktop] = useState(() => window.matchMedia(DESKTOP).matches)
-  useEffect(() => {
-    const query = window.matchMedia(DESKTOP)
-    const update = () => setDesktop(query.matches)
-    query.addEventListener('change', update)
-    return () => query.removeEventListener('change', update)
-  }, [])
-  return desktop
-}
 
 function useNow(): number {
   const [now, setNow] = useState(() => Date.now())

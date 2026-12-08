@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui'
 import type { CalBooking } from '@/hooks/useAdminCalendar'
@@ -76,6 +77,13 @@ export function LessonDetails({
         >
           {meta.label}
         </span>
+
+        <Link
+          to={`/admin/clients/${booking.client_id}`}
+          className="mr-2 text-xs font-semibold underline"
+        >
+          לעמוד הלקוחה
+        </Link>
 
         {/* קשר מהיר */}
         {phone && (
