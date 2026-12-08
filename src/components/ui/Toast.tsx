@@ -53,7 +53,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={api}>
       {children}
       {createPortal(
-        <div className="fixed inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-[60] flex flex-col items-center gap-2 px-4 pointer-events-none">
+        <div className="fixed inset-x-0 bottom-[calc(6.25rem+env(safe-area-inset-bottom))] z-[60] flex flex-col items-center gap-2 px-4 pointer-events-none">
           {items.map((t) => (
             <div
               key={t.id}
@@ -62,7 +62,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 'pointer-events-auto w-full max-w-sm rounded-2xl px-4 py-3 text-sm font-medium shadow-pop animate-slide-up',
                 t.kind === 'success' && 'bg-accent text-accent-ink',
                 t.kind === 'error' && 'bg-danger text-white',
-                t.kind === 'info' && 'bg-ink text-bg',
+                t.kind === 'info' && 'bg-ink text-white',
               )}
             >
               {t.message}

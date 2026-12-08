@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { AppShell } from '@/components/AppShell'
 import { Button, useToast } from '@/components/ui'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
@@ -88,8 +89,7 @@ export function BookingWizard() {
   }
 
   function goBack() {
-    if (stepIndex === 0) navigate('/')
-    else setStepIndex((i) => i - 1)
+    setStepIndex((i) => i - 1)
   }
 
   function pickDate(date: string) {
@@ -147,7 +147,8 @@ export function BookingWizard() {
   if (submitted) {
     const pending = submitted === 'pending'
     return (
-      <div className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center px-5 py-10">
+      <AppShell>
+      <div className="mx-auto flex w-full max-w-md flex-col px-5 py-10">
         <div className="text-center animate-slide-up">
           <div className="mx-auto mb-3 grid h-16 w-16 place-items-center rounded-full bg-accent-soft text-3xl text-accent">
             {pending ? '📞' : '🌿'}
@@ -180,22 +181,15 @@ export function BookingWizard() {
           {pending ? 'חזרה לעמוד הבית' : 'לשיעורים שלי'}
         </Button>
       </div>
+      </AppShell>
     )
   }
 
   const progress = ((stepIndex + 1) / steps.length) * 100
 
   return (
-    <div className="min-h-svh">
-      <header className="sticky top-0 z-10 flex items-center gap-3 bg-bg/90 px-4 py-3 backdrop-blur">
-        <button
-          type="button"
-          onClick={goBack}
-          aria-label="חזרה"
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink hover:bg-surface"
-        >
-          →
-        </button>
+    <AppShell onBack={stepIndex > 0 ? goBack : undefined}>
+      <div className="mx-auto flex w-full max-w-md items-center gap-3 px-5 pt-4">
         <div
           className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface"
           role="progressbar"
@@ -210,9 +204,9 @@ export function BookingWizard() {
         <span className="shrink-0 text-xs tabular-nums text-muted">
           {stepIndex + 1}/{steps.length}
         </span>
-      </header>
+      </div>
 
-      <main className="mx-auto w-full max-w-md px-5 pb-10 pt-4">
+      <div className="mx-auto w-full max-w-md px-5 pt-4">
         {current === 'service' && (
           <ServiceStep
             services={services}
@@ -266,7 +260,7 @@ export function BookingWizard() {
             onSubmit={handleSubmit}
           />
         )}
-      </main>
-    </div>
+      </div>
+    </AppShell>
   )
 }

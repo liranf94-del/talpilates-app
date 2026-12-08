@@ -1,6 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
+import { readNext, saveNext } from '@/lib/authNext'
 
 /**
  * יעד החזרה מ-Magic Link / Google OAuth.
@@ -10,9 +11,19 @@ export function AuthCallback() {
   const { session, loading } = useAuth()
   const navigate = useNavigate()
 
+  const done = useRef(false)
+
   useEffect(() => {
-    if (loading) return
-    navigate(session ? '/' : '/login', { replace: true })
+    // done: ב-StrictMode האפקט רץ פעמיים, והיעד נמחק אחרי הקריאה הראשונה
+    if (loading || done.current) return
+    done.current = true
+    if (!session) {
+      navigate('/login', { replace: true })
+      return
+    }
+    const next = readNext()
+    saveNext(null)
+    navigate(next ?? '/', { replace: true })
   }, [session, loading, navigate])
 
   return (

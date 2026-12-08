@@ -7,10 +7,13 @@ Vite + React + TS + Tailwind v4, Supabase backend, Grow payments. אירוח: Cl
 
 ## כללי ברזל
 
-- האפליקציה כולה **RTL ובעברית**. פונט **Heebo**.
+- האפליקציה כולה **RTL ובעברית**.
+- פונט (v3): מחסנית מערכת `-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', 'Heebo', sans-serif`. Heebo הוא גיבוי בלבד.
 - לעולם לא להשתמש במילה **"סטודיו"**. המיקום: "אצל טל באורנית" / "אצל טל בכפר יונה" / "אצלך בבית".
 - **Mobile-first (~380px)**. חוויה ברמת אפליקציות מובילות: skeletons לטעינה, toast לכל פעולה, מעברים עדינים.
-- צבעים (tokens ב-`src/index.css` תחת `@theme`): bg `#FAF6F1`, surface `#F2E9DC`, ink `#2C2014`, accent טיל `#3E7C78`. בלי לסטות מהפלטה.
+- צבעים (v3, tokens ב-`src/index.css` תחת `@theme`, פירוט בסעיף 2 של `docs/SPEC-app-v3.md`): page `#F6F5F2`, card `#FFFFFF`, line `#E5E5E5`, ink `#111111`, muted `#6B6B6B`, black `#0B0B0B` (פעולה ראשית), accent טיל `#3E7C78` (על שחור `#7FD1C7`), cream `#FAF6F1` (כרטיסייה בלבד), warn `#C2410C`, travel `#B45309`, danger `#BE123C`/`#FDE7EC`. בלי לסטות מהפלטה.
+- רדיוסים: כרטיס 16, כרטיס מרכזי 22, כפתור 10. מספרים ושעות: class `num`. אייקונים: SVG בקו מ-`src/components/icons.tsx`, בלי אימוג'י.
+- **אין מסך בלי ניווט:** כל מסך פנימי עטוף ב-`AppShell`.
 - **3 שירותים בלבד**: מזרן, מכשירים, שיקומי. בלי קבוצות/זוגות.
 - **מודל הזמנה מיידית:** שיעור רגיל מתוך זמינות שפורסמה נקבע **מיד** (`approved`+`booked`), בלי אישור. `pending` רק לשירות עם `services.requires_approval` (כרגע שיקומי — תיאום טלפוני). קופי: "הזמנת שיעור" (לא "בקשת שיעור").
 - **כל השיעורים 50 דקות** (אינטרוול התחלה 60). מחירון: מזרן 180 / בית 220 (מוצג כמחיר אחד, בלי "תוספת נסיעה") / מכשירים 250 / שיקומי 250. כרטיסיות/חבילות = Phase B (טרם).
@@ -20,8 +23,10 @@ Vite + React + TS + Tailwind v4, Supabase backend, Grow payments. אירוח: Cl
 
 ## מבנה
 
-- `src/lib/` — supabase client, types (נגזר מהסכמה), format (תאריך/שעה/מחיר בעברית), cn.
-- `src/components/ui/` — Button, Card, Sheet, Toast, Skeleton, Input, EmptyState, Calendar.
+- `src/lib/` — supabase client, types (נגזר מהסכמה), format (תאריך/שעה/מחיר בעברית), cn (בלי tailwind-merge: לא לדרוס צבע/ריווח של רכיב דרך className), authNext (יעד אחרי כניסה).
+- `src/components/ui/` — Button, Card, Sheet, Toast, Skeleton, Input, EmptyState, Calendar, StatCard, HeroCard, LessonPass, PunchCard, ListRow, TravelRow, AttentionBar, SlotChip, TodoItem.
+- `src/components/shell/` — Header, GlassTabBar, SideRail, nav (פריטי הניווט). המעטפת: `src/components/AppShell.tsx`.
+- `docs/` — אפיון v3 והדמיות (`docs/design/`).
 - `src/hooks/` — useAuth (Provider).
 - `src/features/` — auth, home, (booking / client-area / admin — Phase 1+).
 - `supabase/migrations/` — סכמה + RLS + seed.

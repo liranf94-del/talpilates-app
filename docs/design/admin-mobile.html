@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>טל · אפליקציה</title>
+<style>
+body{margin:0}
+a{color:#111111}a:hover{color:#3E7C78}
+button{font-family:inherit;cursor:pointer}
+.num{font-variant-numeric:tabular-nums}
+.card{background:#FFFFFF;border:1px solid #E5E5E5;border-radius:16px;padding:14px;box-sizing:border-box}
+.lr{display:grid;grid-template-columns:48px minmax(0,1fr) 70px;align-items:center;gap:10px;min-height:48px;border-top:1px solid #EFEFEF}
+.bar{display:block;height:5px;border-radius:3px;background:#EAEAEA;overflow:hidden;margin-top:3px}
+.tb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;color:#555555;text-decoration:none;width:62px;height:52px;border-radius:26px}
+</style>
+</head>
+<body>
+<div dir="rtl" style="position: relative; width: 390px; height: 860px; box-sizing: border-box; background: #F6F5F2; color: #111111; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', sans-serif; overflow: hidden">
+
+  <header style="display: flex; justify-content: space-between; align-items: center; height: 60px; padding: 0 16px; background: #FFFFFF; border-bottom: 1px solid #EFEFEF">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <img src="../../public/brand/tal-badge.png" alt="טל פילאטיס" style="width: 38px; height: 38px; border-radius: 50%; border: 1px solid #E5E5E5">
+      <div><div style="font-size: 15px; font-weight: 800">טל פילאטיס</div><div style="font-size: 12px; color: #6B6B6B">כפר יונה · אורנית</div></div>
+    </div>
+    <div style="display: flex; gap: 14px; color: #333333">
+      <button type="button" aria-label="התראות, 3 חדשות" style="position: relative; border: 0; background: transparent; color: inherit; padding: 0"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0"/></svg><span class="num" style="position: absolute; top: -6px; inset-inline-end: -7px; width: 16px; height: 16px; border-radius: 8px; background: #E11D48; color: #FFFFFF; font-size: 10px; line-height: 16px; text-align: center">3</span></button>
+      <button type="button" aria-label="תפריט" style="border: 0; background: transparent; color: inherit; padding: 0"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    </div>
+  </header>
+
+  <div style="padding: 14px 16px 0; display: flex; flex-direction: column; gap: 12px">
+    <div><div style="font-size: 22px; font-weight: 800">היי, טל</div><div style="font-size: 13px; color: #6B6B6B">יום שלישי, 8 בדצמבר · 4 שיעורים היום</div></div>
+
+    <section class="card" aria-label="השיעור הבא" style="background: #0B0B0B; border-color: #0B0B0B; color: #FFFFFF; position: relative; overflow: hidden">
+      <img src="../../public/brand/tal-figure-white.png" alt="" aria-hidden="true" style="position: absolute; bottom: -4px; inset-inline-end: -14px; width: 170px; opacity: 0.1">
+      <div style="display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 700"><span>השיעור הבא</span><span class="num" style="font-size: 12px; font-weight: 600; background: #3E7C78; border-radius: 999px; padding: 3px 10px">בעוד 20 דק׳</span></div>
+      <div style="display: flex; align-items: baseline; gap: 10px; margin-top: 8px"><span class="num" style="font-size: 36px; font-weight: 800; letter-spacing: -0.02em">17:00</span><span style="font-size: 17px; font-weight: 700">נועה לוי</span></div>
+      <div style="font-size: 13px; color: #BDBDBD">פילאטיס מכשירים · כפר יונה · 3 מתוך 10</div>
+      <div style="display: flex; gap: 8px; margin-top: 12px">
+        <button type="button" style="flex: 1; height: 42px; border: 0; border-radius: 10px; background: #FFFFFF; color: #0B0B0B; font-size: 14px; font-weight: 700">✓ התקיים</button>
+        <button type="button" style="height: 42px; padding: 0 16px; border: 1px solid #3A3A3A; border-radius: 10px; background: transparent; color: #FFFFFF; font-size: 14px">וואטסאפ</button>
+      </div>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <a href="#" class="card" style="display: block; text-decoration: none; color: #111111"><div style="font-size: 13px; font-weight: 700">חובות</div><div class="num" style="font-size: 26px; font-weight: 800; margin-top: 6px">₪500</div><div style="font-size: 12px; color: #6B6B6B">2 לקוחות</div></a>
+      <a href="#" class="card" style="display: block; text-decoration: none; color: #111111"><div style="font-size: 13px; font-weight: 700">עומדים להסתיים</div><div class="num" style="font-size: 26px; font-weight: 800; margin-top: 6px">3</div><div style="font-size: 12px; color: #6B6B6B">כרטיסיות · <span style="color: #C2410C">1 פג תוקף</span></div></a>
+    </div>
+
+    <a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 14px; border-radius: 14px; background: #ECEAE5; text-decoration: none; color: #111111; font-size: 13px">
+      <span style="width: 8px; height: 8px; border-radius: 50%; background: #C2410C; flex: none"></span>
+      <span style="flex: 1"><b>2 לטיפול:</b> לסמן את דנה 12:00 · בקשת שיקומי</span><span aria-hidden="true">‹</span>
+    </a>
+
+    <section class="card" aria-label="שיעורים היום" style="padding-bottom: 4px">
+      <div style="display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 700; margin-bottom: 6px"><span>שיעורים היום</span><a href="#" style="font-size: 12px; font-weight: 600; text-decoration: underline">ליומן</a></div>
+      <div class="lr"><span class="num" style="font-size: 15px; font-weight: 700">17:00</span><span><span style="display: block; font-size: 14px; font-weight: 700">נועה לוי</span><span style="display: block; font-size: 12px; color: #6B6B6B">מכשירים · כפר יונה</span></span><span><span class="num" style="display: block; font-size: 12px; font-weight: 700; text-align: left">3/10</span><span class="bar"><i style="display: block; width: 30%; height: 100%; background: #3E7C78"></i></span></span></div>
+      <div class="lr"><span class="num" style="font-size: 15px; font-weight: 700">18:00</span><span><span style="display: block; font-size: 14px; font-weight: 700">מיכל כהן</span><span style="display: block; font-size: 12px; color: #6B6B6B">מכשירים · כפר יונה</span></span><span style="font-size: 12px; color: #6B6B6B; text-align: left">בודד</span></div>
+      <div style="display: flex; align-items: center; min-height: 30px; border-top: 1px dashed #E5E5E5; font-size: 12px; font-weight: 600; color: #B45309">נסיעה לאורנית · 40 דק׳</div>
+      <div class="lr"><span class="num" style="font-size: 15px; font-weight: 700">19:30</span><span><span style="display: block; font-size: 14px; font-weight: 700">שירה אברהם</span><span style="display: block; font-size: 12px; color: #6B6B6B">מזרן · אורנית</span></span><span><span class="num" style="display: block; font-size: 12px; font-weight: 700; text-align: left">7/10</span><span class="bar"><i style="display: block; width: 70%; height: 100%; background: #3E7C78"></i></span></span></div>
+    </section>
+  </div>
+
+  <nav aria-label="ניווט ראשי" style="position: absolute; bottom: 16px; inset-inline: 16px; height: 66px; border-radius: 33px; background: rgba(255,255,255,0.62); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); border: 1px solid rgba(255,255,255,0.85); box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 12px 32px rgba(0,0,0,0.14); display: flex; justify-content: space-around; align-items: center; padding: 0 6px; box-sizing: border-box">
+    <a href="#" class="tb" aria-current="page" style="color: #111111; font-weight: 700; background: rgba(0,0,0,0.07)"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>דשבורד</a>
+    <a href="#" class="tb"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>יומן</a>
+    <a href="#" class="tb" style="color: #111111; font-weight: 600"><span style="width: 40px; height: 28px; border-radius: 14px; background: #0B0B0B; color: #FFFFFF; display: grid; place-items: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>שיתוף</a>
+    <a href="#" class="tb"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a6 6 0 0 0-4-5.6"/></svg>לקוחות</a>
+    <a href="#" class="tb"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>תשלום</a>
+  </nav>
+</div>
+</body>
+</html>

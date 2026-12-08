@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { useAuth } from '@/hooks/useAuth'
 import { LoginScreen } from '@/features/auth/LoginScreen'
@@ -20,17 +20,28 @@ import { AdminClients } from '@/features/admin/AdminClients'
 import { AdminPackages } from '@/features/admin/AdminPackages'
 import { AvailabilityManager } from '@/features/admin/AvailabilityManager'
 import { NoAccess } from '@/features/admin/NoAccess'
+import { AdminSettings } from '@/features/admin/AdminSettings'
+import { readNext, safeNext } from '@/lib/authNext'
 import { ComingSoon } from '@/components/ComingSoon'
 import { AppSplash } from '@/components/AppSplash'
 
 export default function App() {
   const { session, profile, loading, isAdmin } = useAuth()
 
+  const { pathname, search } = useLocation()
+  const [params] = useSearchParams()
+
   if (loading) return <AppSplash />
 
   // שער כניסה: חייב התחברות + פרופיל מלא לפני כל מסך פנימי.
   const requireAuth = (node: ReactNode): ReactNode => {
-    if (!session) return <Navigate to="/login" replace />
+    if (!session) {
+      // שומרים את היעד כדי לחזור אליו אחרי הכניסה
+      const next = safeNext(pathname + search)
+      const login = pathname.startsWith('/admin') ? '/admin/login' : '/login'
+      const query = next && next !== '/' ? `?next=${encodeURIComponent(next)}` : ''
+      return <Navigate to={login + query} replace />
+    }
     if (!profile) return <CompleteProfile />
     return node
   }
@@ -38,12 +49,19 @@ export default function App() {
   const requireAdmin = (node: ReactNode): ReactNode =>
     requireAuth(isAdmin ? node : <NoAccess />)
 
+  // מי שכבר מחוברת ומגיעה למסך כניסה ממשיכה ליעד
+  const signedInTarget = safeNext(params.get('next')) ?? readNext() ?? '/'
+
   return (
     <Routes>
       <Route path="/auth/callback" element={<AuthCallback />} />
       <Route
         path="/login"
-        element={session ? <Navigate to="/" replace /> : <LoginScreen />}
+        element={session ? <Navigate to={signedInTarget} replace /> : <LoginScreen />}
+      />
+      <Route
+        path="/admin/login"
+        element={session ? <Navigate to={signedInTarget} replace /> : <LoginScreen admin />}
       />
 
       {/* לקוחה */}
@@ -92,8 +110,10 @@ export default function App() {
       />
       <Route
         path="/admin/settings"
-        element={requireAdmin(<ComingSoon title="הגדרות" />)}
+        element={requireAdmin(<AdminSettings />)}
       />
+
+      <Route path="/admin/share" element={requireAdmin(<ComingSoon title="שיתוף שעות פנויות" />)} />
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

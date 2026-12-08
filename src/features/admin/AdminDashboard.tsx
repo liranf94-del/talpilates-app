@@ -35,15 +35,7 @@ export function AdminDashboard() {
   return (
     <AppShell>
       <div className="mx-auto w-full max-w-md px-5 py-8">
-        <div className="flex justify-center">
-          <img
-            src="/brand/tal-pilates-wordmark.png"
-            alt="טל פילאטיס"
-            className="h-11 w-auto"
-          />
-        </div>
-
-        <header className="mt-7">
+        <header>
           <p className="text-sm text-muted">{greeting()},</p>
           <h1 className="text-2xl font-extrabold text-ink">{firstName} 👋</h1>
         </header>

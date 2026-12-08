@@ -6,23 +6,41 @@
    --color-accent → bg-accent / text-accent / border-accent
    =========================================================================== */
 @theme {
-  --color-bg: #faf6f1; /* רקע ראשי, ניטרלי חם */
-  --color-surface: #f2e9dc; /* כרטיסים / משטחים */
-  --color-ink: #2c2014; /* טקסט כהה */
-  --color-accent: #3e7c78; /* טיל — כפתורי פעולה ראשיים */
-  --color-accent-ink: #ffffff; /* טקסט על אקסנט */
-  --color-accent-soft: #e3efee; /* רקע אקסנט עדין */
-  --color-muted: #8a8178; /* טקסט משני */
-  --color-line: #e6dccf; /* קווי הפרדה / גבולות */
-  --color-danger: #b4452f; /* שגיאה / דחייה */
-  --color-success: #3e7c78; /* הצלחה (משתמש בטיל) */
+  /* v3 — docs/SPEC-app-v3.md סעיף 2.1 */
+  --color-page: #f6f5f2; /* רקע המסך */
+  --color-card: #ffffff; /* כרטיסים, כותרת עליונה */
+  --color-line: #e5e5e5; /* מסגרות וקווי הפרדה */
+  --color-ink: #111111; /* טקסט ראשי */
+  --color-muted: #6b6b6b; /* טקסט משני */
+  --color-black: #0b0b0b; /* כפתור ראשי, כרטיס מרכזי, סרגל צד */
+  --color-accent: #3e7c78; /* הטיל של טל */
+  --color-accent-on-dark: #7fd1c7;
+  --color-cream: #faf6f1; /* הכרטיסייה בלבד */
+  --color-cream-line: #e6dccf; /* מסגרת הכרטיסייה */
+  --color-hole: #f6f5f2; /* ניקוב ושקעים */
+  --color-warn: #c2410c; /* חובות, "לסמן", פג תוקף */
+  --color-travel: #b45309; /* נסיעה בין מקומות */
+  --color-danger-soft: #fde7ec;
+  --color-danger: #be123c;
+  --color-ok: #22c55e; /* "מאושר" */
 
-  --font-sans: 'Heebo', system-ui, sans-serif;
+  /* שמות שהמסכים הקיימים משתמשים בהם */
+  --color-bg: var(--color-page);
+  --color-surface: #eceae5; /* מילוי משני: שורות אפורות, hover */
+  --color-accent-ink: #ffffff;
+  --color-accent-soft: #e3efee;
+  --color-success: var(--color-accent);
 
-  --radius-card: 1.25rem;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui,
+    'Segoe UI', 'Heebo', sans-serif;
 
-  --shadow-soft: 0 2px 8px rgba(44, 32, 20, 0.06), 0 8px 24px rgba(44, 32, 20, 0.05);
-  --shadow-pop: 0 8px 32px rgba(44, 32, 20, 0.12);
+  --radius-card: 16px;
+  --radius-hero: 22px;
+  --radius-btn: 10px;
+  --radius-bar: 33px;
+
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-pop: 0 8px 32px rgba(0, 0, 0, 0.14);
 
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -46,8 +64,8 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     /* iOS safe areas (notch / home indicator) */
-    padding: env(safe-area-inset-top) env(safe-area-inset-right)
-      env(safe-area-inset-bottom) env(safe-area-inset-left);
+    /* עליון ותחתון מטופלים ב-Header וב-GlassTabBar */
+    padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
   }
 
   /* Larger tap targets on interactive elements */
@@ -67,6 +85,12 @@
    Motion & utilities
    =========================================================================== */
 @layer utilities {
+  /* מספרים ושעות (סעיף 2.1) */
+  .num {
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+  }
+
   .animate-fade-in {
     animation: fade-in 0.25s var(--ease-out-soft) both;
   }
@@ -83,7 +107,7 @@
     background: linear-gradient(
       100deg,
       var(--color-surface) 30%,
-      #f8f1e7 50%,
+      #f6f5f2 50%,
       var(--color-surface) 70%
     );
     background-size: 200% 100%;
