@@ -12,6 +12,7 @@
 // הביטול כדי שטל תדע אם מגיע חיוב. בלי גבייה/החזר בפועל.
 // ============================================================================
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { israelTimeMs } from '../_shared/time.ts'
 import { sendBookingCancelledToAdmin } from '../_shared/notify.ts'
 import { recordLessonUsage } from '../_shared/balance.ts'
 import { ensureBookingPayment } from '../_shared/payments.ts'
@@ -75,10 +76,8 @@ Deno.serve(async (req: Request) => {
     return json({ error: 'not_cancellable', status: booking.status }, 409)
   }
 
-  // --- מתי מתקיים השיעור (זמן ישראל, +03:00 בקיץ) ---
-  const startMs = new Date(
-    `${booking.date}T${booking.start_time}+03:00`,
-  ).getTime()
+  // --- מתי מתקיים השיעור (שעון ישראל, כולל קיץ/חורף) ---
+  const startMs = israelTimeMs(booking.date, booking.start_time)
   if (startMs <= Date.now()) {
     return json({ error: 'lesson_passed' }, 409)
   }

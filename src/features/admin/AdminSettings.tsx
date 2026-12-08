@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
 import { Button, Card } from '@/components/ui'
+import { ArrivalSettings } from './ArrivalSettings'
 import { useAuth } from '@/hooks/useAuth'
 
 /** הגדרות: כרגע החשבון וההתנתקות (במחשב אין המבורגר). */
@@ -27,6 +28,7 @@ export function AdminSettings() {
             התנתקות
           </Button>
         </Card>
+        <ArrivalSettings />
       </div>
     </AppShell>
   )

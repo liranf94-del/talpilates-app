@@ -9,4 +9,6 @@ export interface BookingDraft {
   startTime?: string // HH:MM:SS
   availabilityId?: string
   notes?: string
+  /** ביקור בית: קוד כניסה, חניה. נשמר בתוך notes */
+  arrival?: string
 }

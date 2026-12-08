@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
-import type { BookingLocation, BookingStatus } from '@/lib/types'
+import type { BookingLocation, BookingStatus, ServiceSlug } from '@/lib/types'
 
 export interface MyBooking {
   id: string
@@ -14,7 +14,7 @@ export interface MyBooking {
   created_at: string
   cancellation_type: 'free' | 'late' | 'admin' | null
   cancellation_fee_amount: number | null
-  service: { name: string; duration_min: number } | null
+  service: { slug: ServiceSlug; name: string; duration_min: number } | null
 }
 
 /**
@@ -30,7 +30,7 @@ export function useMyBookings() {
       .from('bookings')
       .select(
         'id, date, start_time, location_mode, client_address, notes, status, amount, created_at,' +
-          ' cancellation_type, cancellation_fee_amount, service:services(name, duration_min)',
+          ' cancellation_type, cancellation_fee_amount, service:services(slug, name, duration_min)',
       )
       .order('date', { ascending: false })
       .order('start_time', { ascending: true })

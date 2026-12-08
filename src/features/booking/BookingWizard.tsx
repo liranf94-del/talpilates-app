@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
 import { Button, useToast } from '@/components/ui'
@@ -91,8 +91,32 @@ export function BookingWizard() {
     }
   }, [params, services, draft.service, selectService])
 
+  // ?slot=<availability id> (מעמוד הבית): המועד כבר נבחר, מדלגים עליו
+  const slotApplied = useRef(false)
+  useEffect(() => {
+    const id = params.get('slot')
+    if (!id || slotApplied.current || !draft.service || !availability.slots) return
+    slotApplied.current = true
+    const slot = availability.slots.find((s) => s.id === id)
+    if (!slot) {
+      toast.error('המועד הזה כבר לא פנוי. אפשר לבחור מועד אחר.')
+      return
+    }
+    setDraft((d) => ({ ...d, date: slot.date, startTime: slot.start_time, availabilityId: slot.id }))
+    // חסרים מיקום או כתובת? נשארים בשלב המיקום, והוא ידלג קדימה
+    if (draft.location && draft.location !== 'client_home') {
+      setStepIndex(steps.indexOf('datetime') + 1)
+    }
+  }, [params, draft.service, draft.location, availability.slots, steps, toast])
+
   function goNext() {
     setStepIndex((i) => Math.min(i + 1, steps.length - 1))
+  }
+
+  function leaveLocation() {
+    if (params.get('slot') && draft.availabilityId) {
+      setStepIndex(steps.indexOf('datetime') + 1)
+    } else goNext()
   }
 
   function goBack() {
@@ -125,7 +149,15 @@ export function BookingWizard() {
         availabilityId: draft.availabilityId,
         location: draft.location,
         address: draft.address ?? null,
-        notes: draft.notes ?? null,
+        notes:
+          [
+            draft.location === 'client_home' && draft.arrival?.trim()
+              ? `הגעה: ${draft.arrival.trim()}`
+              : '',
+            draft.notes?.trim(),
+          ]
+            .filter(Boolean)
+            .join('\n') || null,
       },
     })
     setSubmitting(false)
@@ -237,7 +269,9 @@ export function BookingWizard() {
               }))
             }
             onAddressChange={(address) => setDraft((d) => ({ ...d, address }))}
-            onNext={goNext}
+            arrival={draft.arrival}
+            onArrivalChange={(arrival) => setDraft((d) => ({ ...d, arrival }))}
+            onNext={leaveLocation}
           />
         )}
 

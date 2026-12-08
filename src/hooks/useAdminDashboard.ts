@@ -9,6 +9,8 @@ export interface DashLesson {
   date: string
   start_time: string
   location_mode: BookingLocation
+  client_address: string | null
+  notes: string | null
   status: 'approved' | 'completed' | 'no_show' | 'pending'
   client: {
     full_name: string
@@ -47,7 +49,7 @@ export interface DashboardData {
 }
 
 const SELECT =
-  'id, client_id, date, start_time, location_mode, status,' +
+  'id, client_id, date, start_time, location_mode, client_address, notes, status,' +
   ' client:profiles(full_name, phone, health_declared_at), service:services(name, slug, duration_min)'
 
 export const lessonStart = (l: DashLesson) => israelTimeMs(l.date, l.start_time)

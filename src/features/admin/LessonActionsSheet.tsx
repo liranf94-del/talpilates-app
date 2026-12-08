@@ -12,6 +12,8 @@ export interface ActionLesson {
   client_id: string
   start_time: string
   location_mode: string
+  client_address?: string | null
+  notes?: string | null
   client: { full_name: string } | null
   service: { slug: string; duration_min: number } | null
 }
@@ -226,6 +228,11 @@ export function LessonActionsSheet({
       onClose={onClose}
     >
       <div className="space-y-1 pb-2">
+        {(booking.client_address || booking.notes) && (
+          <p className="mb-2 whitespace-pre-line rounded-2xl bg-surface px-4 py-3 text-sm text-ink">
+            {[booking.client_address, booking.notes].filter(Boolean).join('\n')}
+          </p>
+        )}
         <ActionRow
           label="סימון כהושלם"
           loading={acting}

@@ -7,9 +7,11 @@ import {
   Card,
   EmptyState,
   Sheet,
-  useToast,
 } from '@/components/ui'
 import { supabase } from '@/lib/supabase'
+import { lessonStartMs } from '@/lib/cancellation'
+import { ArrivalSheet } from './ArrivalSheet'
+import { CancelSheet } from './CancelSheet'
 import { useMyBookings } from '@/hooks/useMyBookings'
 import type { MyBooking } from '@/hooks/useMyBookings'
 import { useBookingPayment } from '@/hooks/usePayments'
@@ -23,13 +25,6 @@ import { cn } from '@/lib/cn'
 /** מפת כתובות מאושרות לפי location_mode (מגיעה מ-Edge Function get-tal-address). */
 type AddressMap = Record<string, string>
 
-/** מתי מתקיים השיעור (זמן ישראל, +03:00 בקיץ) ושעות שנותרו עד תחילתו. */
-function lessonStartMs(b: { date: string; start_time: string }): number {
-  return new Date(`${b.date}T${b.start_time}+03:00`).getTime()
-}
-function hoursUntilLesson(b: { date: string; start_time: string }): number {
-  return (lessonStartMs(b) - Date.now()) / 3_600_000
-}
 /** ניתן לבטל: שיעור מאושר/בקשה ממתינה שעדיין לא התקיים. */
 function isCancellable(b: MyBooking): boolean {
   return (
@@ -50,12 +45,10 @@ const STATUS_BADGE: Record<string, { label: string; className: string }> = {
 
 export function MyLessons() {
   const navigate = useNavigate()
-  const toast = useToast()
   const { bookings, loading, reload } = useMyBookings()
   const [addresses, setAddresses] = useState<AddressMap>({})
   const [detail, setDetail] = useState<MyBooking | null>(null)
   const [cancelTarget, setCancelTarget] = useState<MyBooking | null>(null)
-  const [canceling, setCanceling] = useState(false)
   const business = useSetting<{ phone?: string }>('business')
   const talPhone = normalizeILPhone(business?.phone)
 
@@ -100,26 +93,6 @@ export function MyLessons() {
       { key: 'closed', title: 'בוטלו', items: closed },
     ].filter((g) => g.items.length > 0)
   }, [bookings])
-
-  async function doCancel() {
-    if (!cancelTarget) return
-    setCanceling(true)
-    const { data, error } = await supabase.functions.invoke('cancel-booking', {
-      body: { booking_id: cancelTarget.id },
-    })
-    setCanceling(false)
-    setCancelTarget(null)
-    if (error || !data?.booking) {
-      toast.error('הביטול נכשל. אפשר לנסות שוב.')
-      return
-    }
-    toast.success(
-      data.booking.cancellation_type === 'late'
-        ? 'השיעור בוטל (ביטול מאוחר)'
-        : 'השיעור בוטל',
-    )
-    reload()
-  }
 
   const empty = bookings && bookings.length === 0
 
@@ -186,68 +159,11 @@ export function MyLessons() {
       {cancelTarget && (
         <CancelSheet
           booking={cancelTarget}
-          canceling={canceling}
-          onConfirm={doCancel}
+          onDone={reload}
           onClose={() => setCancelTarget(null)}
         />
       )}
     </AppShell>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// גיליון ביטול — מודע למדיניות 24 שעות
-// ---------------------------------------------------------------------------
-function CancelSheet({
-  booking,
-  canceling,
-  onConfirm,
-  onClose,
-}: {
-  booking: MyBooking
-  canceling: boolean
-  onConfirm: () => void
-  onClose: () => void
-}) {
-  // ביטול מאוחר רק לשיעור מאושר פחות מ-24ש' לפני (בקשה ממתינה = תמיד חינם)
-  const late = booking.status === 'approved' && hoursUntilLesson(booking) < 24
-  return (
-    <Sheet open variant="center" title="ביטול שיעור" onClose={onClose}>
-      {late ? (
-        <p className="rounded-2xl bg-danger/10 px-4 py-3 text-sm font-medium text-danger">
-          השיעור מתקיים בעוד פחות מ-24 שעות. לפי מדיניות הביטולים, ביטול בשלב זה
-          יחויב במלוא עלות השיעור.
-        </p>
-      ) : (
-        <p className="text-sm text-muted">
-          ניתן לבטל את השיעור ללא חיוב, בהתאם למדיניות הביטולים.
-        </p>
-      )}
-
-      <div className="mt-5 flex gap-3">
-        <Button
-          variant="danger"
-          fullWidth
-          loading={canceling}
-          onClick={onConfirm}
-        >
-          {late ? 'אני מבינה, לבטל את השיעור' : 'אישור ביטול'}
-        </Button>
-        <Button
-          variant="secondary"
-          fullWidth
-          disabled={canceling}
-          onClick={onClose}
-        >
-          חזרה
-        </Button>
-      </div>
-
-      <p className="mt-4 text-center text-xs text-muted">
-        מדיניות ביטולים: ניתן לבטל עד 24 שעות לפני השיעור ללא חיוב. ביטול מאוחר
-        יותר יחויב במלוא עלות השיעור.
-      </p>
-    </Sheet>
   )
 }
 
@@ -340,6 +256,7 @@ function LessonDetailSheet({
     restored_at: string | null
   } | null>(null)
   const payment = useBookingPayment(booking.id)
+  const [arrival, setArrival] = useState(false)
 
   // האם השיעור נוכה מחבילה (RLS מחזיר רק את של הלקוחה)
   useEffect(() => {
@@ -412,6 +329,15 @@ function LessonDetailSheet({
             )}
           {booking.notes && <DetailRow icon="📝" text={`הערה: ${booking.notes}`} />}
         </div>
+
+        {upcomingApproved && booking.location_mode !== 'client_home' && (
+          <Button variant="secondary" fullWidth className="mt-4" onClick={() => setArrival(true)}>
+            ניווט והוראות הגעה
+          </Button>
+        )}
+        {arrival && (
+          <ArrivalSheet location={booking.location_mode} onClose={() => setArrival(false)} />
+        )}
 
         {/* הוספה ליומן — רק לשיעור מאושר שעוד לא התקיים */}
         {upcomingApproved && (

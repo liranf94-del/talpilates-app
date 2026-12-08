@@ -11,6 +11,7 @@
 // אין רשומות תשלום.
 // ============================================================================
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { israelTimeMs } from '../_shared/time.ts'
 import {
   sendBookingConfirmedToAdmin,
   sendBookingConfirmedToClient,
@@ -157,7 +158,7 @@ Deno.serve(async (req: Request) => {
     decide_window_hours?: number
     min_hours_before_class?: number
   }
-  const slotStart = new Date(`${slot.date}T${slot.start_time}+03:00`).getTime()
+  const slotStart = israelTimeMs(slot.date, slot.start_time)
   const decideDeadline = new Date(
     Math.min(
       Date.now() + Number(policy.decide_window_hours ?? 72) * 3_600_000,
