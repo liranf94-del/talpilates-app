@@ -24,6 +24,8 @@ export interface CalSlot {
   end_time: string
   allowed_services: ServiceSlug[] | null
   status: string
+  /** נסגר בגלל אירוע ביומן Google */
+  calendar_busy?: boolean
 }
 
 export interface CalBlock {
@@ -68,8 +70,8 @@ export function useAdminCalendar(weekStart: string) {
         .order('start_time', { ascending: true }),
       supabase
         .from('availability')
-        .select('id, date, start_time, end_time, allowed_services, status')
-        .eq('status', 'open')
+        .select('id, date, start_time, end_time, allowed_services, status, calendar_busy')
+        .in('status', ['open', 'blocked'])
         .gte('date', weekStart)
         .lte('date', weekEnd)
         .order('start_time', { ascending: true }),
