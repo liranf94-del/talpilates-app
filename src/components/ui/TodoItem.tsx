@@ -12,6 +12,7 @@ const KINDS = {
   followup: { tone: 'bg-violet-100 text-violet-700', Icon: IconBell },
   referral: { tone: 'bg-accent-soft text-accent', Icon: IconUsers },
   review: { tone: 'bg-orange-100 text-warn', Icon: IconChat },
+  conflict: { tone: 'bg-orange-100 text-warn', Icon: IconCalendar },
   health: { tone: 'bg-pink-100 text-pink-700', Icon: IconClipboard },
 }
 

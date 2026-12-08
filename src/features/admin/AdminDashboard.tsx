@@ -50,7 +50,7 @@ function countdown(l: DashLesson, now: number): string | null {
 
 interface Todo {
   key: string
-  kind: 'charge' | 'mark' | 'request' | 'health' | 'horizon' | 'card' | 'birthday' | 'absent' | 'followup' | 'referral' | 'review'
+  kind: 'charge' | 'mark' | 'request' | 'health' | 'horizon' | 'card' | 'birthday' | 'absent' | 'followup' | 'referral' | 'review' | 'conflict'
   label: string
   /** נוסח קצר לפס "לטיפול" */
   short: string
@@ -113,6 +113,16 @@ export function AdminDashboard() {
           setSheet(null)
           setFollowing(f)
         },
+      })
+    }
+    for (const c of d.conflicts) {
+      const name = c.client?.full_name.split(' ')[0] ?? 'לקוחה'
+      list.push({
+        key: `x-${c.id}`,
+        kind: 'conflict',
+        label: `התנגשות ביומן · ${name} ${dayMonth(c.date)} ${formatTime(c.start_time)}`,
+        short: `התנגשות ביומן ב־${dayMonth(c.date)}`,
+        onClick: () => navigate('/admin/calendar'),
       })
     }
     for (const l of d.unmarked)
