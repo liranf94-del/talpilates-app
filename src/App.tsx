@@ -12,7 +12,6 @@ import { Profile } from '@/features/client/Profile'
 import { Messages } from '@/features/client/Messages'
 import { AdminDashboard } from '@/features/admin/AdminDashboard'
 import { AdminAnnouncements } from '@/features/admin/AdminAnnouncements'
-import { AdminPlanRequests } from '@/features/admin/AdminPlanRequests'
 import { AdminPayments } from '@/features/admin/AdminPayments'
 import { AdminRequests } from '@/features/admin/AdminRequests'
 import { AdminCalendar } from '@/features/admin/AdminCalendar'
@@ -84,7 +83,7 @@ export default function App() {
       />
       <Route
         path="/admin/plan-requests"
-        element={requireAdmin(<AdminPlanRequests />)}
+        element={<Navigate to="/admin/packages?tab=pending" replace />}
       />
       <Route
         path="/admin/payments"

@@ -9,7 +9,8 @@ import type { PlanRequestWithPlan } from '@/hooks/usePlanRequests'
 import { useSetting } from '@/hooks/useSetting'
 import { normalizeILPhone, waHref } from '@/lib/contact'
 import { formatPrice, formatDateShort } from '@/lib/format'
-import type { Plan, PlanMetadata, PlanRequestStatus } from '@/lib/types'
+import { freezeText, openFreeze } from '@/lib/packages'
+import type { Plan, PlanMetadata, PlanRequestStatus, PunchCardFreeze } from '@/lib/types'
 import { cn } from '@/lib/cn'
 
 const USAGE_LABEL: Record<string, string> = {
@@ -45,7 +46,7 @@ function isMembership(plan: Plan): boolean {
 export function MyPackage() {
   const navigate = useNavigate()
   const toast = useToast()
-  const { activeCards, usages, loading } = useMyPackage()
+  const { activeCards, usages, freezes, loading } = useMyPackage()
   const { plans } = usePlans()
   const { requests, pendingPlanIds, paymentStatusByRequestId, createRequest } =
     useMyPlanRequests()
@@ -82,7 +83,7 @@ export function MyPackage() {
             </h2>
             <div className="space-y-3">
               {activeCards.map((c) => (
-                <ActiveCard key={c.id} card={c} />
+                <ActiveCard key={c.id} card={c} freeze={openFreeze(freezes, c.id)} />
               ))}
             </div>
           </section>
@@ -190,7 +191,13 @@ export function MyPackage() {
 }
 
 /** כרטיס היתרה הפעילה — hero בצבע המותג, עם יתרה גדולה ופס התקדמות. */
-function ActiveCard({ card }: { card: PunchCardWithPlan }) {
+function ActiveCard({
+  card,
+  freeze,
+}: {
+  card: PunchCardWithPlan
+  freeze?: PunchCardFreeze
+}) {
   const pct =
     card.total > 0 ? Math.round((card.remaining / card.total) * 100) : 0
   return (
@@ -226,6 +233,7 @@ function ActiveCard({ card }: { card: PunchCardWithPlan }) {
             בתוקף עד {formatYmd(card.expires_at)}
           </div>
         )}
+        {freeze && <div className="mt-1 text-xs font-semibold">{freezeText(freeze)}</div>}
       </div>
     </div>
   )

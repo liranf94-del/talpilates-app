@@ -4,12 +4,15 @@ export function PunchCard({
   validUntil,
   total,
   remaining,
+  note,
   onBook,
 }: {
   title: string
   validUntil?: string
   total: number
   remaining: number
+  /** למשל "מוקפאת עד 1.2" */
+  note?: string
   onBook?: () => void
 }) {
   const used = Math.max(0, total - remaining)
@@ -35,6 +38,12 @@ export function PunchCard({
           <div className="text-[11px] text-muted">נשארו</div>
         </div>
       </div>
+
+      {note && (
+        <div className="mt-2.5 rounded-[var(--radius-btn)] bg-card px-3 py-1.5 text-center text-xs font-semibold text-accent">
+          {note}
+        </div>
+      )}
 
       <div
         role="img"

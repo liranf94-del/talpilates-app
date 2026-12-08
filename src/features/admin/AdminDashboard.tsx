@@ -48,7 +48,7 @@ function countdown(l: DashLesson, now: number): string | null {
 
 interface Todo {
   key: string
-  kind: 'charge' | 'mark' | 'request' | 'health' | 'horizon'
+  kind: 'charge' | 'mark' | 'request' | 'health' | 'horizon' | 'card'
   label: string
   /** נוסח קצר לפס "לטיפול" */
   short: string
@@ -102,7 +102,7 @@ export function AdminDashboard() {
         kind: 'request',
         label: d.planRequests === 1 ? 'בקשת חבילה אחת' : `${d.planRequests} בקשות חבילה`,
         short: 'בקשות חבילה',
-        onClick: () => navigate('/admin/plan-requests'),
+        onClick: () => navigate('/admin/packages?tab=pending'),
       })
     for (const l of d.health) {
       const phone = normalizeILPhone(l.client?.phone)
@@ -124,6 +124,33 @@ export function AdminDashboard() {
               'noopener',
             )
           else navigate('/admin/clients')
+        },
+      })
+    }
+    for (const c of d.ending) {
+      const name = c.client?.full_name.split(' ')[0] ?? 'לקוחה'
+      const phone = normalizeILPhone(c.client?.phone)
+      const last = c.remaining === 1
+      const until = c.expires_at ? dayMonth(c.expires_at) : ''
+      list.push({
+        key: `c-${c.id}`,
+        kind: 'card',
+        label: `כרטיסייה · ${name} · ${last ? 'נשאר מפגש אחד' : `בתוקף עד ${until}`}`,
+        short: `כרטיסייה של ${name}`,
+        onClick: () => {
+          // טיוטה בוואטסאפ: טל עורכת ושולחת בעצמה
+          if (phone)
+            window.open(
+              waHref(
+                phone,
+                last
+                  ? `היי ${name}, נשאר לך מפגש אחד בכרטיסייה. רוצה לחדש?`
+                  : `היי ${name}, הכרטיסייה שלך בתוקף עד ${until} ונשארו בה ${c.remaining} מפגשים. נקבע?`,
+              ),
+              '_blank',
+              'noopener',
+            )
+          else navigate('/admin/packages')
         },
       })
     }
@@ -194,7 +221,7 @@ export function AdminDashboard() {
                 onClick={() => navigate('/admin/packages')}
                 stats={[
                   {
-                    value: data.ending,
+                    value: data.ending.length,
                     label: (
                       <>
                         כרטיסיות

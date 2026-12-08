@@ -35,7 +35,6 @@ const PRIVACY_URL = 'https://www.talpilates.co.il/privacy-policy'
 /** כותרות לסרגל העליון במחשב */
 const PAGE_TITLES: Record<string, string> = {
   '/admin/requests': 'בקשות מיוחדות',
-  '/admin/plan-requests': 'בקשות חבילה ומנוי',
   '/admin/settings': 'הגדרות',
 }
 
@@ -203,7 +202,7 @@ function Alerts({
   return (
     <div className="space-y-1">
       <MenuRow label="בקשות מיוחדות" icon={<IconInbox size={20} />} badge={requests} onClick={() => go('/admin/requests')} />
-      <MenuRow label="בקשות חבילה ומנוי" icon={<IconTicket size={20} />} badge={planRequests} onClick={() => go('/admin/plan-requests')} />
+      <MenuRow label="בקשות חבילה ומנוי" icon={<IconTicket size={20} />} badge={planRequests} onClick={() => go('/admin/packages?tab=pending')} />
       <MenuRow label="חיובים ממתינים" icon={<IconPayment size={20} />} badge={payments} onClick={() => go('/admin/payments')} />
     </div>
   )
