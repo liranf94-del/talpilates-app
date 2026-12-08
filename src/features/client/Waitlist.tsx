@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { formatHours } from '@/lib/format'
 import { Button, Input, Sheet, useToast } from '@/components/ui'
 import { supabase } from '@/lib/supabase'
 import { addDays, dayMonth, israelToday } from '@/lib/time'
@@ -159,7 +160,7 @@ export function WaitlistList() {
               <span className="block tabular-nums text-muted">
                 {dayMonth(r.date_from)} עד {dayMonth(r.date_to)} ·{' '}
                 <bdi dir="ltr">
-                  {r.time_from.slice(0, 5)}–{r.time_to.slice(0, 5)}
+                  {formatHours(r.time_from, r.time_to)}
                 </bdi>
               </span>
             </span>
