@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { AppShell } from '@/components/AppShell'
+import { Page, PageHeader } from '@/components/Page'
 import { BookingCardSkeleton, EmptyState, useToast } from '@/components/ui'
 import { supabase } from '@/lib/supabase'
 import { useAdminBookings } from '@/hooks/useAdminBookings'
@@ -54,16 +55,13 @@ export function AdminRequests() {
 
   return (
     <AppShell>
-      <div className="mx-auto w-full max-w-md px-5 py-8">
-        <header>
-          <p className="text-sm text-muted">לוח ניהול</p>
-          <h1 className="text-2xl font-extrabold text-ink">בקשות מיוחדות</h1>
-          <p className="mt-1 text-sm text-muted">
-            שיעורים שדורשים תיאום ידני (למשל שיקומי). שיעורים רגילים נקבעים מיד.
-          </p>
-        </header>
+      <Page>
+        <PageHeader
+          title="בקשות מיוחדות"
+          subtitle="שיעורים שדורשים תיאום ידני (למשל שיקומי). שיעורים רגילים נקבעים מיד."
+        />
 
-        <div className="mt-6 space-y-3">
+        <div className="space-y-3">
           {loading && [0, 1].map((i) => <BookingCardSkeleton key={i} />)}
 
           {error && (
@@ -92,7 +90,7 @@ export function AdminRequests() {
             />
           ))}
         </div>
-      </div>
+      </Page>
     </AppShell>
   )
 }

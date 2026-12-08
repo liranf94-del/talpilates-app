@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AppShell } from '@/components/AppShell'
+import { Page } from '@/components/Page'
 import { Button, Card, Skeleton } from '@/components/ui'
 import { downloadCsv } from '@/lib/csv'
 import { formatPrice, formatTime } from '@/lib/format'
@@ -144,8 +145,8 @@ export function AdminReport() {
 
   return (
     <AppShell>
-      <div className="mx-auto flex w-full max-w-md flex-col gap-3 px-4 py-4">
-        <h1 className="text-[22px] font-extrabold">דוח חודשי</h1>
+      <Page className="flex flex-col gap-3">
+        <h1 className="text-[22px] font-extrabold lg:text-[26px]">דוח חודשי</h1>
         <input
           type="month"
           aria-label="חודש"
@@ -164,7 +165,7 @@ export function AdminReport() {
         ) : (
           <ReportBody month={month} report={current.data} />
         )}
-      </div>
+      </Page>
     </AppShell>
   )
 }

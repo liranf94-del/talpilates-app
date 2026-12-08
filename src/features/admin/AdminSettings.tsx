@@ -1,5 +1,7 @@
 import { useNavigate } from 'react-router-dom'
+import type { ReactNode } from 'react'
 import { AppShell } from '@/components/AppShell'
+import { Page, PageHeader } from '@/components/Page'
 import { Button, Card } from '@/components/ui'
 import { ArrivalSettings } from './ArrivalSettings'
 import { BusyCalendarSettings } from './BusyCalendarSettings'
@@ -9,37 +11,55 @@ import { ReminderSettings } from './ReminderSettings'
 import { NotificationsCard } from '@/components/NotificationsCard'
 import { useAuth } from '@/hooks/useAuth'
 
-/** הגדרות: כרגע החשבון וההתנתקות (במחשב אין המבורגר). */
+function Group({ first, children }: { first?: boolean; children: ReactNode }) {
+  return (
+    <h2 className={`mb-2 text-sm font-bold text-muted ${first ? '' : 'mt-8 lg:first:mt-0'}`}>{children}</h2>
+  )
+}
+
+/** הגדרות, מחולקות לשני נושאים (שני טורים במחשב). */
 export function AdminSettings() {
   const { profile, signOut } = useAuth()
   const navigate = useNavigate()
 
   return (
     <AppShell>
-      <div className="mx-auto w-full max-w-md px-5 py-6">
-        <h1 className="text-2xl font-extrabold text-ink">הגדרות</h1>
-        <Card className="mt-6" title="החשבון">
-          <p className="text-sm text-muted">{profile?.full_name}</p>
-          <p className="text-sm text-muted">{profile?.email}</p>
-          <Button
-            variant="secondary"
-            fullWidth
-            className="mt-4"
-            onClick={async () => {
-              await signOut()
-              navigate('/login', { replace: true })
-            }}
-          >
-            התנתקות
-          </Button>
-        </Card>
-        <NotificationsCard className="mt-4" />
-        <ReminderSettings />
-        <ArrivalSettings />
-        <BusyCalendarSettings />
-        <ClinicSettings />
-        <GrowthSettings />
-      </div>
+      <Page width="wide">
+        <PageHeader title="הגדרות" />
+        <div className="grid items-start gap-x-6 lg:grid-cols-2">
+          <section>
+            <Group first>החשבון והשיעורים</Group>
+            <Card>
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="truncate font-bold">{profile?.full_name}</div>
+                  <div className="truncate text-sm text-muted">{profile?.email}</div>
+                </div>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={async () => {
+                    await signOut()
+                    navigate('/login', { replace: true })
+                  }}
+                >
+                  התנתקות
+                </Button>
+              </div>
+            </Card>
+            <NotificationsCard className="mt-4" />
+            <ReminderSettings />
+            <ArrivalSettings />
+          </section>
+          <section>
+            <Group>יומן וקליניקות</Group>
+            <BusyCalendarSettings />
+            <ClinicSettings />
+            <Group>שיתוף וביקורות</Group>
+            <GrowthSettings />
+          </section>
+        </div>
+      </Page>
     </AppShell>
   )
 }
