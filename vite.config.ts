@@ -16,7 +16,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
+      includeAssets: ['favicon.ico', 'favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
         name: 'טל פילאטיס',
         short_name: 'טל פילאטיס',
@@ -30,10 +30,10 @@ export default defineConfig({
         background_color: '#F6F5F2',
         theme_color: '#FFFFFF',
         icons: [
-          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/icons/icon-192.png?v=2', sizes: '192x192', type: 'image/png' },
+          { src: '/icons/icon-512.png?v=2', sizes: '512x512', type: 'image/png' },
           {
-            src: '/icons/icon-maskable-512.png',
+            src: '/icons/icon-maskable-512.png?v=2',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',
