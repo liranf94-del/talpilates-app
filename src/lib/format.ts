@@ -37,13 +37,18 @@ export function formatTime(time: string): string {
   return time.slice(0, 5)
 }
 
+/** "18:00–18:50". בידוד LTR: בלי זה טקסט עברי הופך את הסדר ל"18:50–18:00". */
+export function formatHours(start: string, end: string): string {
+  return `\u2066${formatTime(start)}–${formatTime(end)}\u2069`
+}
+
 /** "18:00–18:50" לפי משך בדקות */
 export function formatTimeRange(start: string, durationMin: number): string {
   const [h, m] = start.split(':').map(Number)
   const startMins = h * 60 + m
   const endMins = startMins + durationMin
   const end = `${pad(Math.floor(endMins / 60) % 24)}:${pad(endMins % 60)}`
-  return `${formatTime(start)}–${end}`
+  return formatHours(start, end)
 }
 
 /** "₪220" / "לפי הערכה" כש-null */

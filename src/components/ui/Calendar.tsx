@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { cn } from '@/lib/cn'
-import { WEEKDAYS } from '@/lib/format'
 
 interface CalendarProps {
   /** תאריך נבחר "YYYY-MM-DD" */
@@ -105,8 +104,8 @@ export function Calendar({
       </div>
 
       <div className="grid grid-cols-7 gap-1 pb-1 text-center text-xs text-muted">
-        {WEEKDAYS.map((w) => (
-          <div key={w}>{w.slice(0, 1)}</div>
+        {[...'אבגדהוש'].map((letter) => (
+          <div key={letter}>{letter}׳</div>
         ))}
       </div>
 

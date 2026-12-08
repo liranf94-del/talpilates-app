@@ -8,7 +8,7 @@ import {
   useAvailabilityRules,
 } from '@/hooks/useAvailabilityAdmin'
 import type { AvailabilityRule } from '@/hooks/useAvailabilityAdmin'
-import { formatDateShort, formatTime, WEEKDAYS } from '@/lib/format'
+import { formatDateShort, WEEKDAYS, formatHours } from '@/lib/format'
 import { SERVICE_LABELS } from '@/lib/types'
 import type { ServiceSlug } from '@/lib/types'
 import { cn } from '@/lib/cn'
@@ -141,7 +141,7 @@ export function AvailabilityManager() {
                   onRemove={(rule) =>
                     setConfirm({
                       title: 'הסרת טווח',
-                      message: `להסיר את הטווח ${formatTime(rule.start_time)}–${formatTime(rule.end_time)}?`,
+                      message: `להסיר את הטווח ${formatHours(rule.start_time, rule.end_time)}?`,
                       confirmLabel: 'הסרה',
                       onConfirm: () => rules.remove(rule.id),
                     })
@@ -291,7 +291,7 @@ function DayCard({
                 className="flex-1 text-right"
               >
                 <div className="font-semibold text-ink">
-                  {formatTime(r.start_time)}–{formatTime(r.end_time)}
+                  {formatHours(r.start_time, r.end_time)}
                 </div>
                 <div className="text-xs text-muted">
                   כל {r.slot_minutes} דק׳ · {servicesShort(r.allowed_services)}
