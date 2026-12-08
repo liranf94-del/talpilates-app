@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ShareSheet } from '@/features/admin/ShareSheet'
+import { ReferSheet } from '@/features/client/ReferSheet'
 import {
   IconBell,
   IconChat,
@@ -16,6 +17,7 @@ import {
   IconShield,
   IconTicket,
   IconUser,
+  IconUsers,
 } from '@/components/icons'
 import { GlassTabBar } from '@/components/shell/GlassTabBar'
 import { Header, HeaderAction } from '@/components/shell/Header'
@@ -37,6 +39,7 @@ const PRIVACY_URL = 'https://www.talpilates.co.il/privacy-policy'
 const PAGE_TITLES: Record<string, string> = {
   '/admin/requests': 'בקשות מיוחדות',
   '/admin/settings': 'הגדרות',
+  '/admin/report': 'דוח חודשי',
 }
 
 /**
@@ -213,6 +216,7 @@ function Menu({ onClose }: { onClose: () => void }) {
   const { isAdmin, signOut } = useAuth()
   const navigate = useNavigate()
   // טלפון ציבורי של טל (settings.business) — אם חסר/placeholder לא מציגים קשר
+  const [referring, setReferring] = useState(false)
   const business = useSetting<{ phone?: string }>('business')
   const phone = normalizeILPhone(business?.phone)
 
@@ -223,17 +227,21 @@ function Menu({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="space-y-1 pb-2">
-      {isAdmin ? (
+      {referring ? (
+        <ReferSheet />
+      ) : isAdmin ? (
         <>
           <MenuRow label="חבילות" icon={<IconTicket size={20} />} onClick={() => go('/admin/packages')} />
           <MenuRow label="זמינות" icon={<IconClock size={20} />} onClick={() => go('/admin/availability')} />
           <MenuRow label="הודעות" icon={<IconChat size={20} />} onClick={() => go('/admin/announcements')} />
+          <MenuRow label="דוח חודשי" icon={<IconClipboard size={20} />} onClick={() => go('/admin/report')} />
           <MenuRow label="הגדרות" icon={<IconSettings size={20} />} onClick={() => go('/admin/settings')} />
         </>
       ) : (
         <>
           <MenuRow label="הודעות" icon={<IconChat size={20} />} onClick={() => go('/messages')} />
           <MenuRow label="התרגילים שלי" icon={<IconClipboard size={20} />} onClick={() => go('/exercises')} />
+          <MenuRow label="הביאי חברה" icon={<IconUsers size={20} />} onClick={() => setReferring(true)} />
           <MenuRow label="פרופיל" icon={<IconUser size={20} />} onClick={() => go('/profile')} />
 
           {phone && (

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { IconBell, IconCalendar, IconCheck, IconUsers, IconClipboard, IconPayment, IconPlus, IconTicket } from '@/components/icons'
+import { IconBell, IconCalendar, IconChat, IconCheck, IconUsers, IconClipboard, IconPayment, IconPlus, IconTicket } from '@/components/icons'
 
 const KINDS = {
   birthday: { tone: 'bg-pink-100 text-pink-700', Icon: IconBell },
@@ -10,6 +10,8 @@ const KINDS = {
   horizon: { tone: 'bg-orange-100 text-travel', Icon: IconCalendar },
   card: { tone: 'bg-orange-100 text-warn', Icon: IconTicket },
   followup: { tone: 'bg-violet-100 text-violet-700', Icon: IconBell },
+  referral: { tone: 'bg-accent-soft text-accent', Icon: IconUsers },
+  review: { tone: 'bg-orange-100 text-warn', Icon: IconChat },
   health: { tone: 'bg-pink-100 text-pink-700', Icon: IconClipboard },
 }
 

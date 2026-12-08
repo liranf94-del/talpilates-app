@@ -211,7 +211,7 @@ Edge Functions חדשות: `admin-cancel-day`, `reschedule-booking`, `send-remin
 * [x] שלב 6
 * [x] שלב 7
 * [x] שלב 8
-* [ ] שלב 9
+* [x] שלב 9 (סנכרון Google Calendar, סעיף 13, ממתין להחלטה)
 
 ## 10. שאלות פתוחות (לליראן ולטל)
 

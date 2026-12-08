@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button, Input, useToast } from '@/components/ui'
 import { useAuth } from '@/hooks/useAuth'
+import { saveLead } from '@/lib/lead'
 import { supabase } from '@/lib/supabase'
 
 /** הרשמה: נאסף שם + טלפון פעם אחת אחרי כניסה ראשונה (כשאין profile). */
@@ -37,6 +38,7 @@ export function CompleteProfile() {
       toast.error('שמירה נכשלה. יש לנסות שוב.')
       return
     }
+    await saveLead(session!.user.id)
     await refreshProfile()
     toast.success('הפרטים נשמרו 🎉')
   }
