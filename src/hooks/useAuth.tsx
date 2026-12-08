@@ -8,6 +8,7 @@ import {
 import type { ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
+import { disablePush } from '@/lib/push'
 import type { Profile } from '@/lib/types'
 
 interface AuthState {
@@ -84,6 +85,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signOut = useCallback(async () => {
+    // המכשיר מפסיק לקבל התראות של מי שהתנתקה; כשל לא מעכב את ההתנתקות
+    await Promise.race([
+      disablePush().catch(() => {}),
+      new Promise((done) => setTimeout(done, 3000)),
+    ])
     await supabase.auth.signOut()
     setProfile(null)
   }, [])

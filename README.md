@@ -54,6 +54,21 @@ PWA להזמנת שיעורי פילאטיס פרטיים אצל טל הראל. 
 **פריסה נדרשת, לפי הסדר:** להריץ את `supabase/migrations/0019_packages_v3.sql` (אם עולה אזהרה על pg_cron, להפעיל את ההרחבה ולהריץ שוב), ואז
 `supabase functions deploy admin-packages generate-availability`. רק אחר כך למזג.
 
+## v3 — שלב 6 (התראות)
+
+- **התקנה והרשאה:** כרטיס "התראות בטלפון" בפרופיל ובהגדרות, ושורת הצעה בבית. באייפון מוסבר קודם איך מוסיפים למסך הבית. התנתקות מבטלת את ההתראות במכשיר.
+- **תזכורות** (`send-reminders`, כל שעה): ערב לפני (18:00) ו/או בבוקר (07:00) לפי ההגדרה של טל, ב-Push ובמייל. כל תזכורת פעם אחת.
+- **חידוש:** כשנשאר מפגש אחד בכרטיסייה. **יום הולדת:** שדה רשות בפרופיל, Push לטל ופריט ב"לטיפול" עם טיוטת וואטסאפ.
+- **"לא הגיעה":** ב"לטיפול", מי שהשיעור האחרון שהתקיים אצלה לפני 14 עד 90 יום ואין לה שיעור קדימה.
+
+**פריסה נדרשת, לפי הסדר:**
+
+1. מפתחות: `npx web-push generate-vapid-keys` (פעם אחת; החלפה מבטלת את כל המנויים).
+2. Secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:…`), `CRON_SECRET`. למייל גם `RESEND_API_KEY` ו-`NOTIFICATION_FROM_EMAIL`.
+3. `supabase functions deploy send-reminders --no-verify-jwt`
+4. ב-SQL Editor: `select vault.create_secret('<CRON_SECRET>', 'cron_secret');` ואז `0020_notifications.sql`.
+5. ב-Cloudflare Pages: משתנה `VITE_VAPID_PUBLIC_KEY` (אותו מפתח ציבורי) ובנייה מחדש. בלעדיו כרטיס ההתראות מוסתר.
+
 ## סטאק
 
 - **Frontend/PWA:** Vite + React 19 + TypeScript + Tailwind v4 + `vite-plugin-pwa`

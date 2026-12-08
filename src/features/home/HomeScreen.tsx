@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AppShell } from '@/components/AppShell'
+import { PushPrompt } from '@/components/PushPrompt'
 import { Button, LessonPass, PunchCard, Skeleton, SlotChip } from '@/components/ui'
 import { ArrivalSheet } from '@/features/client/ArrivalSheet'
 import { CancelSheet } from '@/features/client/CancelSheet'
@@ -72,6 +73,8 @@ export function HomeScreen() {
         <h1 className="sr-only">
           שלום, {profile?.full_name?.split(' ')[0] ?? ''}
         </h1>
+
+        <PushPrompt />
 
         {announcements?.map((a) => (
           <button

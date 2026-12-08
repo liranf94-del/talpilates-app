@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
-import { addDays, israelTimeMs, israelToday } from '@/lib/time'
+import { addDays, isBirthday, israelTimeMs, israelToday } from '@/lib/time'
 import type { BookingLocation } from '@/lib/types'
 
 export interface DashLesson {
@@ -32,6 +32,16 @@ export interface DashCard {
   client: { full_name: string; phone: string | null } | null
 }
 
+export interface DashClient {
+  id: string
+  full_name: string
+  phone: string | null
+}
+
+/** אחרי 90 יום מפסיקים להזכיר */
+const ABSENT_DAYS = 14
+const ABSENT_MAX_DAYS = 90
+
 export interface DashboardData {
   now: number
   today: DashLesson[]
@@ -47,6 +57,9 @@ export interface DashboardData {
   /** לקוחות עם שיעור בשבוע הקרוב והצהרה חסרה או בת יותר משנה */
   health: DashLesson[]
   openUntil: string | null
+  birthdays: DashClient[]
+  /** ביקרו בעבר, לא היו 14 יום ואין להן שיעור קדימה */
+  absent: (DashClient & { lastVisit: string })[]
   week: { date: string; open: number }[]
 }
 
@@ -95,11 +108,19 @@ async function fetchDashboard(): Promise<DashboardData> {
       .gte('date', today).order('date', { ascending: false }).limit(1),
     supabase.from('availability').select('date, start_time').eq('status', 'open')
       .gte('date', today).lte('date', addDays(today, 6)),
+    supabase.from('bookings')
+      .select('client_id, date, client:profiles(id, full_name, phone)')
+      .eq('status', 'completed').gte('date', addDays(today, -ABSENT_MAX_DAYS))
+      .order('date', { ascending: false }),
   ])
   const failed = results.find((r) => r.error)
   if (failed) throw failed.error
+  // נפרד: לפני מיגרציה 0020 העמודה לא קיימת, והדשבורד צריך לעבוד גם אז
+  const birthRes = await supabase.from('profiles')
+    .select('id, full_name, phone, birth_date')
+    .eq('role', 'client').not('birth_date', 'is', null)
 
-  const [approvedRes, doneRes, requestsRes, plansRes, chargesRes, cardsRes, lastRes, weekRes] = results
+  const [approvedRes, doneRes, requestsRes, plansRes, chargesRes, cardsRes, lastRes, weekRes, visitsRes] = results
   const approved = (approvedRes.data ?? []) as unknown as DashLesson[]
   const done = (doneRes.data ?? []) as unknown as DashLesson[]
   const charges = (chargesRes.data ?? []) as { client_id: string; amount_ils: number }[]
@@ -120,14 +141,36 @@ async function fetchDashboard(): Promise<DashboardData> {
       health.set(l.client_id, l)
   }
 
+  // מי שיש לה שיעור קדימה, בקשה פתוחה, או שיעור שעבר וטרם סומן מאז הגבול
+  const since = addDays(today, -ABSENT_DAYS)
+  const requests = (requestsRes.data ?? []) as unknown as DashLesson[]
+  const active = new Set(
+    [...approved.filter((l) => l.date >= since), ...requests].map((l) => l.client_id),
+  )
+  const absent = new Map<string, DashboardData['absent'][number]>()
+  for (const v of (visitsRes.data ?? []) as unknown as {
+    client_id: string
+    date: string
+    client: DashClient | null
+  }[]) {
+    // ממוין מהחדש לישן: הראשון לכל לקוחה הוא הביקור האחרון
+    if (active.has(v.client_id) || absent.has(v.client_id) || !v.client) continue
+    if (v.date >= since) active.add(v.client_id)
+    else absent.set(v.client_id, { ...v.client, lastVisit: v.date })
+  }
+  const birthdays = ((birthRes.data ?? []) as (DashClient & { birth_date: string })[])
+    .filter((p) => isBirthday(p.birth_date, today))
+
   return {
     now,
+    birthdays,
+    absent: [...absent.values()],
     today: [...approved.filter((l) => l.date === today), ...done].sort((a, b) =>
       a.start_time.localeCompare(b.start_time),
     ),
     next: approved.find((l) => lessonEnd(l) > now) ?? null,
     unmarked: approved.filter((l) => lessonEnd(l) <= now),
-    requests: (requestsRes.data ?? []) as unknown as DashLesson[],
+    requests,
     planRequests: plansRes.count ?? 0,
     charges: {
       count: charges.length,
