@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { addDays } from '@/lib/time'
 import type { BookingLocation, ServiceSlug } from '@/lib/types'
 
 export interface CalBooking {
@@ -38,16 +39,6 @@ interface CalData {
   deductedBookingIds: Set<string>
 }
 
-const pad = (n: number) => String(n).padStart(2, '0')
-function ymd(d: Date): string {
-  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
-}
-function addDays(s: string, n: number): string {
-  const d = new Date(`${s}T12:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + n)
-  return ymd(d)
-}
-
 /**
  * נתוני יומן לשבוע [weekStart .. weekStart+6]: הזמנות מאושרות/ממתינות,
  * סלוטים פתוחים, וחסימות חופפות. קריאה ישירה — admin רואה הכל דרך RLS.
@@ -55,7 +46,11 @@ function addDays(s: string, n: number): string {
 export function useAdminCalendar(weekStart: string) {
   const [data, setData] = useState<CalData | null>(null)
 
+  // מעבר מהיר בין שבועות: תשובה ישנה לא דורסת שבוע חדש
+  const request = useRef(0)
+
   const load = useCallback(async () => {
+    const mine = ++request.current
     const weekEnd = addDays(weekStart, 6)
     const [b, s, bl] = await Promise.all([
       supabase
@@ -105,6 +100,7 @@ export function useAdminCalendar(weekStart: string) {
         deducted.add(row.booking_id)
     }
 
+    if (mine !== request.current) return
     setData({
       bookings,
       slots: (s.data as unknown as CalSlot[]) ?? [],
