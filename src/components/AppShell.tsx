@@ -3,22 +3,7 @@ import type { ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ShareSheet } from '@/features/admin/ShareSheet'
 import { ReferSheet } from '@/features/client/ReferSheet'
-import {
-  IconBell,
-  IconChat,
-  IconClipboard,
-  IconClock,
-  IconInbox,
-  IconLogout,
-  IconMenu,
-  IconSearch,
-  IconPayment,
-  IconSettings,
-  IconShield,
-  IconTicket,
-  IconUser,
-  IconUsers,
-} from '@/components/icons'
+import { IconBell, IconChat, IconClipboard, IconClock, IconInbox, IconLogout, IconMenu, IconSearch, IconPayment, IconSettings, IconShield, IconTicket, IconUser, IconUsers, IconForward } from '@/components/icons'
 import { GlassTabBar } from '@/components/shell/GlassTabBar'
 import { Header, HeaderAction } from '@/components/shell/Header'
 import { SideRail } from '@/components/shell/SideRail'
@@ -323,7 +308,7 @@ function MenuRow({
           {badge > 9 ? '9+' : badge}
         </span>
       ) : (
-        <span aria-hidden className="text-muted">‹</span>
+        <span aria-hidden className="text-muted"><IconForward size={16} /></span>
       )}
     </button>
   )

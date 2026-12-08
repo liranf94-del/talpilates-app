@@ -137,6 +137,15 @@ export function IconBack(props: IconProps) {
   )
 }
 
+/** קדימה בעברית: חץ שמאלה. חצים רק כאייקון, כי התווים ‹ › מתהפכים ב-RTL. */
+export function IconForward(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M15 5l-7 7 7 7" />
+    </Svg>
+  )
+}
+
 export function IconPlus(props: IconProps) {
   return (
     <Svg {...props}>

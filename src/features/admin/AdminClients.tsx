@@ -1,3 +1,4 @@
+import { IconForward } from '@/components/icons'
 import { israelToday } from '@/lib/time'
 import { useMemo, useState } from 'react'
 import { AppShell } from '@/components/AppShell'
@@ -175,7 +176,7 @@ function ClientListItem({
         </div>
       </div>
       <span aria-hidden className="shrink-0 text-muted">
-        ‹
+        <IconForward size={16} />
       </span>
     </Card>
   )

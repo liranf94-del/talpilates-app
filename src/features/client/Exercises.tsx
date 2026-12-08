@@ -1,3 +1,4 @@
+import { IconForward } from '@/components/icons'
 import { useEffect, useState } from 'react'
 import { AppShell } from '@/components/AppShell'
 import { EmptyState, Skeleton } from '@/components/ui'
@@ -46,7 +47,7 @@ export function Exercises() {
               className="flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-line bg-card px-4 py-4 text-sm font-bold text-ink"
             >
               <span className="min-w-0">{x.title}</span>
-              <span aria-hidden className="text-accent">‹</span>
+              <span aria-hidden className="shrink-0 text-accent"><IconForward size={16} /></span>
             </a>
           ))}
         </div>

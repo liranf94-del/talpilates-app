@@ -1,3 +1,4 @@
+import { IconForward } from '@/components/icons'
 import { Fragment, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -635,7 +636,7 @@ function TodayLessons({ data, onMark }: { data: DashboardData; onMark: (l: DashL
               subtitle={`${serviceShort(l)} · ${PLACE[l.location_mode]}`}
               statusWarn={toMark}
               status={
-                l.status === 'completed' ? 'התקיים' : l.status === 'no_show' ? 'לא הגיעה' : toMark ? 'לסמן ‹' : 'בודד'
+                l.status === 'completed' ? 'התקיים' : l.status === 'no_show' ? 'לא הגיעה' : toMark ? <span className="flex items-center gap-0.5">לסמן<IconForward size={14} /></span> : 'בודד'
               }
               progress={
                 l.status === 'approved' && !toMark && card
@@ -657,7 +658,7 @@ function TodayLessons({ data, onMark }: { data: DashboardData; onMark: (l: DashL
             מחר: {data.tomorrow.length === 1 ? 'שיעור אחד, ב־' : `${data.tomorrow.length} שיעורים, ראשון ב־`}
             {formatTime(data.tomorrow[0].start_time)}
           </span>
-          <span aria-hidden>‹</span>
+          <IconForward size={16} />
         </button>
       )}
     </Section>

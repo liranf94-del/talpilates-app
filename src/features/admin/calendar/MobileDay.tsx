@@ -1,3 +1,4 @@
+import { IconForward } from '@/components/icons'
 import { Fragment, useEffect, useRef } from 'react'
 import type { TouchEvent } from 'react'
 import type { CalBooking, CalSlot } from '@/hooks/useAdminCalendar'
@@ -148,7 +149,7 @@ export function DayAgenda({
                   {closed ? (s.calendar_busy ? 'סגור · אירוע ביומן Google' : 'סגור') : `פנוי · ${servicesText(s.allowed_services)}`}
                 </span>
                 <span className="text-muted" aria-hidden>
-                  ‹
+                  <IconForward size={16} />
                 </span>
               </button>
             </Fragment>
@@ -191,7 +192,10 @@ export function DayAgenda({
                   </span>
                 </span>
                 {toMark ? (
-                  <span className="shrink-0 text-xs font-bold text-warn">לסמן ‹</span>
+                  <span className="flex shrink-0 items-center gap-0.5 text-xs font-bold text-warn">
+                    לסמן
+                    <IconForward size={14} />
+                  </span>
                 ) : b.status !== 'approved' ? (
                   <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px]', meta.badge)}>{meta.short}</span>
                 ) : null}
