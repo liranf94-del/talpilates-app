@@ -8,6 +8,7 @@ import { HomeScreen } from '@/features/home/HomeScreen'
 import { BookingWizard } from '@/features/booking/BookingWizard'
 import { MyLessons } from '@/features/client/MyLessons'
 import { MyPackage } from '@/features/client/MyPackage'
+import { Exercises } from '@/features/client/Exercises'
 import { Profile } from '@/features/client/Profile'
 import { Messages } from '@/features/client/Messages'
 import { AdminDashboard } from '@/features/admin/AdminDashboard'
@@ -72,6 +73,7 @@ export default function App() {
       <Route path="/book" element={requireAuth(<BookingWizard />)} />
       <Route path="/my" element={requireAuth(<MyLessons />)} />
       <Route path="/package" element={requireAuth(<MyPackage />)} />
+      <Route path="/exercises" element={requireAuth(<Exercises />)} />
       <Route path="/profile" element={requireAuth(<Profile />)} />
       <Route path="/messages" element={requireAuth(<Messages />)} />
 

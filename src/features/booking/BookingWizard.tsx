@@ -13,11 +13,13 @@ import { ServiceStep } from './steps/ServiceStep'
 import { LocationStep } from './steps/LocationStep'
 import { DateTimeStep } from './steps/DateTimeStep'
 import { HealthStep } from './steps/HealthStep'
+import { IntakeStep } from './steps/IntakeStep'
+import { healthCurrent } from '@/lib/time'
 import { SummaryStep } from './steps/SummaryStep'
 import { BitPrepay } from './BitPrepay'
 import { WaitlistButton } from '@/features/client/Waitlist'
 
-type StepId = 'service' | 'location' | 'datetime' | 'health' | 'summary'
+type StepId = 'service' | 'location' | 'datetime' | 'health' | 'intake' | 'summary'
 
 interface PricingSetting {
   home_surcharge: number
@@ -44,7 +46,22 @@ export function BookingWizard() {
 
   const availability = useAvailability(draft.service?.slug)
 
-  const healthDeclared = Boolean(profile?.health_declared_at)
+  const healthDeclared = healthCurrent(profile?.health_declared_at)
+  // שאלון היכרות: רק למי שעוד לא הזמינה אף שיעור ולא מילאה. שגיאה = מדלגים
+  const [needsIntake, setNeedsIntake] = useState(false)
+  useEffect(() => {
+    if (!profile?.id) return
+    let active = true
+    Promise.all([
+      supabase.from('bookings').select('id').eq('client_id', profile.id).limit(1),
+      supabase.from('intake_answers').select('client_id').eq('client_id', profile.id),
+    ]).then(([b, i]) => {
+      if (active && !b.error && !i.error) setNeedsIntake(!b.data?.length && !i.data?.length)
+    })
+    return () => {
+      active = false
+    }
+  }, [profile?.id])
   // שירות מיוחד שדורש אישור/תיאום ידני (כרגע: שיקומי) במקום הזמנה מיידית
   const requiresApproval = Boolean(draft.service?.requires_approval)
   const homeSurcharge = pricing?.home_surcharge ?? 0
@@ -61,9 +78,10 @@ export function BookingWizard() {
     if (draft.service.slug === 'mat') list.push('location')
     list.push('datetime')
     if (!healthDeclared) list.push('health')
+    if (needsIntake) list.push('intake')
     list.push('summary')
     return list
-  }, [draft.service, healthDeclared])
+  }, [draft.service, healthDeclared, needsIntake])
 
   const current = steps[Math.min(stepIndex, steps.length - 1)] ?? 'service'
 
@@ -293,7 +311,9 @@ export function BookingWizard() {
           <WaitlistButton service={draft.service.slug} location={draft.location} />
         )}
 
-        {current === 'health' && <HealthStep onDone={goNext} />}
+        {/* שלב שהושלם יוצא מהרשימה, ולכן לא מקדמים את האינדקס */}
+        {current === 'health' && <HealthStep onDone={() => {}} />}
+        {current === 'intake' && <IntakeStep onDone={() => setNeedsIntake(false)} />}
 
         {current === 'summary' && (
           <SummaryStep

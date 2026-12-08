@@ -9,6 +9,7 @@ const KINDS = {
   request: { tone: 'bg-violet-100 text-violet-700', Icon: IconPlus },
   horizon: { tone: 'bg-orange-100 text-travel', Icon: IconCalendar },
   card: { tone: 'bg-orange-100 text-warn', Icon: IconTicket },
+  followup: { tone: 'bg-violet-100 text-violet-700', Icon: IconBell },
   health: { tone: 'bg-pink-100 text-pink-700', Icon: IconClipboard },
 }
 

@@ -60,7 +60,8 @@ export function LessonActionsSheet({
 }) {
   const toast = useToast()
   const [acting, setActing] = useState(false)
-  const [mode, setMode] = useState<'menu' | Action>(initialMode)
+  const [mode, setMode] = useState<'menu' | Action | 'note'>(initialMode)
+  const [note, setNote] = useState('')
   const [paidMethod, setPaidMethod] = useState('bit')
 
   async function onAction(action: Action, paid?: string) {
@@ -77,13 +78,38 @@ export function LessonActionsSheet({
       },
     )
     setActing(false)
-    onClose()
     if (error || !data?.booking) {
+      onClose()
       toast.error('הפעולה נכשלה. אפשר לנסות שוב.')
       return
     }
     toast.success(resultText(action, data))
+    // אחרי "התקיים" נשארים לסיכום קצר; הרענון קורה בסגירה
+    if (action === 'complete') {
+      setMode('note')
+      return
+    }
+    onClose()
     onDone()
+  }
+
+  function finish() {
+    onClose()
+    onDone()
+  }
+
+  async function saveNote() {
+    setActing(true)
+    const { error } = await supabase
+      .from('session_notes')
+      .insert({ client_id: booking.client_id, booking_id: booking.id, body: note.trim() })
+    setActing(false)
+    if (error) {
+      toast.error('שמירת הסיכום נכשלה. אפשר לנסות שוב.')
+      return
+    }
+    toast.success('הסיכום נשמר')
+    finish()
   }
 
   // האם יש חבילה פעילה שמכסה את השיעור? קובע אם בכלל שואלים "שולם?"
@@ -93,6 +119,30 @@ export function LessonActionsSheet({
     locationMode: booking.location_mode,
     enabled: mode === 'complete',
   })
+
+  if (mode === 'note') {
+    return (
+      <Sheet open variant="center" title="מה עבדנו היום?" onClose={finish}>
+        <textarea
+          aria-label="סיכום המפגש"
+          rows={3}
+          maxLength={2000}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="נשמר בכרטיס הלקוחה, לא נראה לה"
+          className="w-full rounded-2xl border border-line bg-bg px-4 py-3 text-[15px] text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40"
+        />
+        <div className="mt-4 flex gap-3">
+          <Button fullWidth loading={acting} disabled={!note.trim()} onClick={saveNote}>
+            שמירה
+          </Button>
+          <Button variant="secondary" fullWidth disabled={acting} onClick={finish}>
+            דילוג
+          </Button>
+        </div>
+      </Sheet>
+    )
+  }
 
   if (mode === 'complete') {
     const covered = coverage === 'covered'

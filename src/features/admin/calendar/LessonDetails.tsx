@@ -8,6 +8,7 @@ import { formatDateLong, formatPrice, formatTimeRange } from '@/lib/format'
 import { supabase } from '@/lib/supabase'
 import { LOCATION_LABELS, PAYMENT_METHOD_LABELS } from '@/lib/types'
 import { statusMeta } from './statusMeta'
+import { IntakeCard } from '../ClientProfessional'
 
 interface ClientContext {
   health_declared_at: string | null
@@ -159,6 +160,8 @@ export function LessonDetails({
             </div>
           )}
         </div>
+
+        <IntakeCard clientId={booking.client_id} />
 
         {onActions && (
           <Button fullWidth className="mt-4" onClick={onActions}>

@@ -61,6 +61,8 @@ export interface DashboardData {
   /** ביקרו בעבר, לא היו 14 יום ואין להן שיעור קדימה */
   absent: (DashClient & { lastVisit: string })[]
   week: { date: string; open: number }[]
+  /** תזכורות מעקב שהגיע זמנן */
+  followUps: { id: string; note: string | null; client: DashClient | null }[]
 }
 
 const SELECT =
@@ -120,6 +122,11 @@ async function fetchDashboard(): Promise<DashboardData> {
     .select('id, full_name, phone, birth_date')
     .eq('role', 'client').not('birth_date', 'is', null)
 
+  // נפרד: לפני מיגרציה 0022 הטבלה לא קיימת
+  const followRes = await supabase.from('follow_ups')
+    .select('id, note, client:profiles(id, full_name, phone)')
+    .is('done_at', null).lte('due_date', today).order('due_date')
+
   const [approvedRes, doneRes, requestsRes, plansRes, chargesRes, cardsRes, lastRes, weekRes, visitsRes] = results
   const approved = (approvedRes.data ?? []) as unknown as DashLesson[]
   const done = (doneRes.data ?? []) as unknown as DashLesson[]
@@ -163,6 +170,7 @@ async function fetchDashboard(): Promise<DashboardData> {
 
   return {
     now,
+    followUps: (followRes.data ?? []) as unknown as DashboardData['followUps'],
     birthdays,
     absent: [...absent.values()],
     today: [...approved.filter((l) => l.date === today), ...done].sort((a, b) =>
